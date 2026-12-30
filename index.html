@@ -100,7 +100,7 @@
         <h2 class="text-base font-bold text-slate-800">1. Faturação por Funcionário</h2>
         <div class="no-print flex flex-wrap items-center gap-2 text-xs">
           <input id="filtroFuncTexto" type="text" placeholder="Pesquisar funcionário..."
-            class="border border-slate-300 rounded px-2.5 py-1.5 bg-white w-48" />
+            class="border border-slate-300 rounded px-2.5 py-1.5 bg-white w-44" />
           <select id="filtroFuncTipo" class="border border-slate-300 rounded px-2.5 py-1.5 bg-white">
             <option value="todos">Todos os docs</option>
             <option value="vd">Apenas VDs</option>
@@ -111,6 +111,10 @@
             <option value="docs_desc">Mais Documentos</option>
             <option value="nome_asc">Nome (A–Z)</option>
           </select>
+          <label class="flex items-center gap-1.5 bg-white border border-slate-300 rounded px-2.5 py-1.5 cursor-pointer">
+            <input id="ocultarFuncsMarcados" type="checkbox" class="rounded" />
+            Ocultar marcados
+          </label>
           <button id="btnLimparFiltroFunc" type="button" class="px-2.5 py-1.5 rounded bg-slate-200 hover:bg-slate-300">
             Limpar
           </button>
@@ -121,6 +125,7 @@
         <table class="w-full text-sm text-left">
           <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
             <tr>
+              <th class="no-print px-3 py-2.5 text-center" title="Selecionar múltiplos funcionários para ocultar">Ocultar</th>
               <th class="px-4 py-2.5">Funcionário</th>
               <th class="px-4 py-2.5 text-right">Faturas</th>
               <th class="px-4 py-2.5 text-right">VDs</th>
@@ -130,7 +135,7 @@
             </tr>
           </thead>
           <tbody id="tblFuncs" class="divide-y divide-slate-100">
-            <tr><td colspan="6" class="px-4 py-4 text-center text-slate-400">Sem dados carregados.</td></tr>
+            <tr><td colspan="7" class="px-4 py-4 text-center text-slate-400">Sem dados carregados.</td></tr>
           </tbody>
         </table>
       </div>
@@ -270,13 +275,16 @@
   <script>
     const VALORES_CONSULTA = new Set([1450, 1550, 2100, 2300]);
     const STORAGE_PRESTADORES = "prestadores_servicos_medicos";
+    const STORAGE_FUNCS_OCULTOS = "funcionarios_ocultos_selecao";
 
     let prestadoresSet = new Set(JSON.parse(localStorage.getItem(STORAGE_PRESTADORES) || "[]"));
+    let funcsOcultosSet = new Set(JSON.parse(localStorage.getItem(STORAGE_FUNCS_OCULTOS) || "[]"));
     let state = { ficheiro: "", dataReferencia: "", transacoes: [], docsAgrupados: [], funcs: [], medicos: [], totalGeral: 0, totalDocs: 0, totalVD: 0, totalFact: 0, totalConsultas: 0 };
     let chartFunc = null;
 
     const fmtMT = (v) => Number(v || 0).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " MT";
     const fmtHora = (h) => (h || "").slice(0, 5) || "-";
+    const escAttr = (s) => String(s || "").replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
     function showStatus(msg, isError = false) {
       const box = document.getElementById("statusBox");
@@ -286,6 +294,10 @@
 
     function salvarPrestadores() {
       localStorage.setItem(STORAGE_PRESTADORES, JSON.stringify([...prestadoresSet]));
+    }
+
+    function salvarFuncsOcultos() {
+      localStorage.setItem(STORAGE_FUNCS_OCULTOS, JSON.stringify([...funcsOcultosSet]));
     }
 
     function prepararImpressaoAssiduidade() {
@@ -404,8 +416,10 @@
       const termo = (document.getElementById("filtroFuncTexto")?.value || "").toLowerCase().trim();
       const tipo = document.getElementById("filtroFuncTipo")?.value || "todos";
       const ordem = document.getElementById("ordenarFunc")?.value || "total_desc";
+      const ocultar = document.getElementById("ocultarFuncsMarcados")?.checked;
 
       const filtrados = state.funcs.filter(f => {
+        if (ocultar && funcsOcultosSet.has(f.func)) return false;
         if (termo && !String(f.func).toLowerCase().includes(termo)) return false;
         if (tipo === "vd" && Number(f.vd || 0) <= 0) return false;
         if (tipo === "fact" && Number(f.fact || 0) <= 0) return false;
@@ -426,8 +440,32 @@
       const tbody = document.getElementById("tblFuncs");
 
       tbody.innerHTML = lista.length
-        ? lista.map(f => `<tr class="hover:bg-slate-50"><td class="px-4 py-2 font-medium">${f.func}</td><td class="px-4 py-2 text-right">${f.fact}</td><td class="px-4 py-2 text-right">${f.vd}</td><td class="px-4 py-2 text-right font-semibold">${f.docs}</td><td class="px-4 py-2 text-right">${fmtMT(f.iva)}</td><td class="px-4 py-2 text-right font-semibold">${fmtMT(f.total)}</td></tr>`).join("")
-        : `<tr><td colspan="6" class="px-4 py-4 text-center text-slate-400">Sem funcionários correspondentes ao filtro.</td></tr>`;
+        ? lista.map(f => {
+            const checked = funcsOcultosSet.has(f.func) ? "checked" : "";
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="no-print px-3 py-2 text-center">
+                  <input type="checkbox" data-func="${escAttr(f.func)}" ${checked} class="func-chk rounded" />
+                </td>
+                <td class="px-4 py-2 font-medium">${f.func}</td>
+                <td class="px-4 py-2 text-right">${f.fact}</td>
+                <td class="px-4 py-2 text-right">${f.vd}</td>
+                <td class="px-4 py-2 text-right font-semibold">${f.docs}</td>
+                <td class="px-4 py-2 text-right">${fmtMT(f.iva)}</td>
+                <td class="px-4 py-2 text-right font-semibold">${fmtMT(f.total)}</td>
+              </tr>`;
+          }).join("")
+        : `<tr><td colspan="7" class="px-4 py-4 text-center text-slate-400">Sem funcionários correspondentes ao filtro.</td></tr>`;
+
+      tbody.querySelectorAll(".func-chk").forEach(chk => {
+        chk.addEventListener("change", () => {
+          const nome = chk.dataset.func;
+          if (chk.checked) funcsOcultosSet.add(nome);
+          else funcsOcultosSet.delete(nome);
+          salvarFuncsOcultos();
+          renderTabelaEChartFuncs();
+        });
+      });
 
       if (chartFunc) chartFunc.destroy();
       if (lista.length) {
@@ -446,10 +484,12 @@
     document.getElementById("filtroFuncTexto").addEventListener("input", renderTabelaEChartFuncs);
     document.getElementById("filtroFuncTipo").addEventListener("change", renderTabelaEChartFuncs);
     document.getElementById("ordenarFunc").addEventListener("change", renderTabelaEChartFuncs);
+    document.getElementById("ocultarFuncsMarcados").addEventListener("change", renderTabelaEChartFuncs);
     document.getElementById("btnLimparFiltroFunc").addEventListener("click", () => {
       document.getElementById("filtroFuncTexto").value = "";
       document.getElementById("filtroFuncTipo").value = "todos";
       document.getElementById("ordenarFunc").value = "total_desc";
+      document.getElementById("ocultarFuncsMarcados").checked = false;
       renderTabelaEChartFuncs();
     });
 
@@ -641,7 +681,7 @@
             return `
               <tr class="hover:bg-slate-50">
                 <td class="no-print px-3 py-2 text-center">
-                  <input type="checkbox" data-prest="${m.medico.replaceAll('"', '&quot;')}" ${checked} class="prest-chk rounded" />
+                  <input type="checkbox" data-prest="${escAttr(m.medico)}" ${checked} class="prest-chk rounded" />
                 </td>
                 <td class="px-4 py-2 font-medium">${m.medico}</td>
                 <td class="px-4 py-2 text-right">${m.c1450}</td>
