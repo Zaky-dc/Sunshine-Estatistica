@@ -3,9 +3,7 @@ const API_MEDICOS = "/api/medicos";
 export function extrairMedicosDoWorkbook(workbook) {
   const sheetName = workbook.SheetNames[0];
   const ws = workbook.Sheets[sheetName];
-  // header: 1 devolve matriz de linhas (ideal para folhas com título/colunas deslocadas)
   const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
-
   const mapa = new Map();
 
   for (const row of rows) {
@@ -14,34 +12,14 @@ export function extrairMedicosDoWorkbook(workbook) {
 
     if (!nome || !esp) continue;
     if (nome.toLowerCase() === "nome de medico" || esp.toLowerCase() === "especialidade") continue;
-    if (/^\d[\d\s/]+$/.test(esp)) continue; // ignora telefones soltos como "845932056"
+    if (/^\d[\d\s/]+$/.test(esp)) continue;
 
     mapa.set(nome.toLowerCase(), { nome, especialidade: esp });
   }
 
   return Array.from(mapa.values());
 }
-async importarExcelMedicos(file) {
-  const buffer = await file.arrayBuffer();
-  const wb = XLSX.read(new Uint8Array(buffer), { type: "array" });
-  const lista = extrairMedicosDoWorkbook(wb);
 
-  if (!lista.length) {
-    this.onStatus("Não foi possível extrair médicos válidos desse ficheiro.", true);
-    return;
-  }
-
-  const resp = await fetch("/api/medicos", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ lista }),
-  });
-  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-
-  const json = await resp.json();
-  await this.carregar();
-  this.onStatus(`${json.importados} médicos importados/atualizados no MongoDB.`);
-}
 export class GestorMedicos {
   constructor({
     listaElId = "listaMedicosGestao",
@@ -50,6 +28,7 @@ export class GestorMedicos {
     espInputId = "novoMedEsp",
     btnAddId = "btnAddMed",
     btnLinhaId = "btnAddLinhaAssid",
+    importInputId = "inputAgendaMedicos",
     onStatus = () => {},
   } = {}) {
     this.listaEl = document.getElementById(listaElId);
@@ -58,6 +37,7 @@ export class GestorMedicos {
     this.espInput = document.getElementById(espInputId);
     this.btnAdd = document.getElementById(btnAddId);
     this.btnLinha = document.getElementById(btnLinhaId);
+    this.importInput = document.getElementById(importInputId);
     this.onStatus = onStatus;
 
     this.medicos = [];
@@ -73,6 +53,17 @@ export class GestorMedicos {
   bindEvents() {
     this.btnAdd?.addEventListener("click", () => this.adicionarMedico());
     this.btnLinha?.addEventListener("click", () => this.adicionarLinha());
+    this.importInput?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        await this.importarExcelMedicos(file);
+      } catch (err) {
+        this.onStatus(`Erro ao importar agenda: ${err.message}`, true);
+      } finally {
+        e.target.value = "";
+      }
+    });
   }
 
   async carregar() {
@@ -86,6 +77,28 @@ export class GestorMedicos {
     } catch (err) {
       this.onStatus(`Erro ao carregar médicos: ${err.message}`, true);
     }
+  }
+
+  async importarExcelMedicos(file) {
+    const buffer = await file.arrayBuffer();
+    const wb = XLSX.read(new Uint8Array(buffer), { type: "array" });
+    const lista = extrairMedicosDoWorkbook(wb);
+
+    if (!lista.length) {
+      this.onStatus("Não foi possível extrair médicos válidos desse ficheiro.", true);
+      return;
+    }
+
+    const resp = await fetch(API_MEDICOS, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lista }),
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+
+    const json = await resp.json();
+    await this.carregar();
+    this.onStatus(`${json.importados} médicos importados/atualizados no MongoDB.`);
   }
 
   async adicionarMedico() {
@@ -111,9 +124,7 @@ export class GestorMedicos {
 
   async removerMedico(id) {
     try {
-      const resp = await fetch(`${API_MEDICOS}?id=${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      });
+      const resp = await fetch(`${API_MEDICOS}?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       await this.carregar();
       this.onStatus("Médico removido.");
@@ -122,7 +133,7 @@ export class GestorMedicos {
     }
   }
 
-  adicionarLinha(item = { medico: "", entrada: "08:00", saida: "17:00", estado: "Presente" }) {
+  adicionarLinha(item = { medico: "", especialidade: "", entrada: "08:00", saida: "17:00", estado: "Presente" }) {
     this.assiduidade.push({ ...item });
     this.renderAssiduidade();
   }
@@ -144,6 +155,14 @@ export class GestorMedicos {
       .replaceAll('"', "&quot;");
   }
 
+  normalizarTexto(txt = "") {
+    return String(txt)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+  }
+
   renderLista() {
     if (!this.listaEl) return;
     if (!this.medicos.length) {
@@ -159,9 +178,7 @@ export class GestorMedicos {
             <strong>${this.escapeHtml(m.nome)}</strong>
             <span class="text-slate-500">— ${this.escapeHtml(m.especialidade)}</span>
           </span>
-          <button type="button" data-remove-id="${m._id}" class="text-red-600 hover:underline">
-            Remover
-          </button>
+          <button type="button" data-remove-id="${m._id}" class="text-red-600 hover:underline">Remover</button>
         </div>`
       )
       .join("");
@@ -175,48 +192,96 @@ export class GestorMedicos {
     if (!this.linhasEl) return;
 
     this.linhasEl.innerHTML = this.assiduidade
-      .map((row, i) => {
-        const options = this.medicos
-          .map((m) => {
-            const val = this.escapeHtml(m.nome);
-            const selected = m.nome === row.medico ? "selected" : "";
-            return `<option value="${val}" ${selected}>${val} (${this.escapeHtml(m.especialidade)})</option>`;
-          })
-          .join("");
-
-        return `
-          <div class="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2 rounded border">
-            <select data-idx="${i}" data-field="medico" class="col-span-5 border rounded px-2 py-1 text-xs">
-              <option value="">Selecionar médico...</option>
-              ${options}
-            </select>
-            <input type="time" data-idx="${i}" data-field="entrada" value="${this.escapeHtml(row.entrada)}" class="col-span-2 border rounded px-2 py-1 text-xs" />
-            <input type="time" data-idx="${i}" data-field="saida" value="${this.escapeHtml(row.saida)}" class="col-span-2 border rounded px-2 py-1 text-xs" />
-            <select data-idx="${i}" data-field="estado" class="col-span-2 border rounded px-2 py-1 text-xs">
-              ${["Presente", "Atraso", "Falta"]
-                .map((e) => `<option value="${e}" ${row.estado === e ? "selected" : ""}>${e}</option>`)
-                .join("")}
-            </select>
-            <button type="button" data-del-idx="${i}" class="no-print col-span-1 text-red-600 text-xs font-bold">✕</button>
-          </div>`;
-      })
+      .map(
+        (row, i) => `
+        <div class="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2 rounded border">
+          <div class="relative col-span-4">
+            <input type="text" placeholder="Escreva o nome..." value="${this.escapeHtml(row.medico || "")}"
+              data-auto-idx="${i}" autocomplete="off" class="w-full border rounded px-2 py-1 text-xs bg-white" />
+            <div data-suggest-idx="${i}"
+              class="hidden absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-300 rounded-lg shadow-lg max-h-48 overflow-y-auto text-xs"></div>
+          </div>
+          <input type="text" readonly placeholder="Especialidade" value="${this.escapeHtml(row.especialidade || "")}"
+            data-esp-idx="${i}" class="col-span-2 border rounded px-2 py-1 text-xs bg-slate-100 text-slate-600" />
+          <input type="time" data-idx="${i}" data-field="entrada" value="${this.escapeHtml(row.entrada || "08:00")}"
+            class="col-span-2 border rounded px-2 py-1 text-xs" />
+          <input type="time" data-idx="${i}" data-field="saida" value="${this.escapeHtml(row.saida || "17:00")}"
+            class="col-span-2 border rounded px-2 py-1 text-xs" />
+          <select data-idx="${i}" data-field="estado" class="col-span-1 border rounded px-1 py-1 text-xs">
+            ${["Presente", "Atraso", "Falta"]
+              .map((e) => `<option value="${e}" ${row.estado === e ? "selected" : ""}>${e}</option>`)
+              .join("")}
+          </select>
+          <button type="button" data-del-idx="${i}" class="no-print col-span-1 text-red-600 text-xs font-bold">✕</button>
+        </div>`
+      )
       .join("");
 
     this.linhasEl.querySelectorAll("[data-field]").forEach((el) => {
-      const handler = () => {
+      el.addEventListener("change", () => {
         const idx = Number(el.dataset.idx);
-        const field = el.dataset.field;
-        this.assiduidade[idx][field] = el.value;
-      };
-      el.addEventListener("change", handler);
+        this.assiduidade[idx][el.dataset.field] = el.value;
+      });
     });
 
     this.linhasEl.querySelectorAll("[data-del-idx]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const idx = Number(btn.dataset.delIdx);
-        this.assiduidade.splice(idx, 1);
+        this.assiduidade.splice(Number(btn.dataset.delIdx), 1);
         this.renderAssiduidade();
       });
+    });
+
+    this.ligarAutocomplete();
+  }
+
+  ligarAutocomplete() {
+    this.linhasEl?.querySelectorAll("[data-auto-idx]").forEach((input) => {
+      const idx = Number(input.dataset.autoIdx);
+      const box = this.linhasEl.querySelector(`[data-suggest-idx="${idx}"]`);
+
+      const renderSugestoes = () => {
+        const termo = this.normalizarTexto(input.value);
+        const matches = this.medicos
+          .filter((m) => this.normalizarTexto(`${m.nome} ${m.especialidade}`).includes(termo))
+          .slice(0, 8);
+
+        if (!matches.length) {
+          box.innerHTML = `<div class="px-3 py-2 text-slate-400">Sem correspondência</div>`;
+          box.classList.remove("hidden");
+          return;
+        }
+
+        box.innerHTML = matches
+          .map(
+            (m) => `
+            <button type="button" data-nome="${this.escapeHtml(m.nome)}" data-esp="${this.escapeHtml(m.especialidade)}"
+              class="w-full text-left px-3 py-1.5 hover:bg-blue-50 flex items-center justify-between gap-2">
+              <span class="font-medium text-slate-800">${this.escapeHtml(m.nome)}</span>
+              <span class="text-[11px] text-slate-500 shrink-0">${this.escapeHtml(m.especialidade)}</span>
+            </button>`
+          )
+          .join("");
+        box.classList.remove("hidden");
+
+        box.querySelectorAll("button").forEach((btn) => {
+          btn.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            this.assiduidade[idx].medico = btn.dataset.nome;
+            this.assiduidade[idx].especialidade = btn.dataset.esp;
+            input.value = btn.dataset.nome;
+            const espEl = this.linhasEl.querySelector(`[data-esp-idx="${idx}"]`);
+            if (espEl) espEl.value = btn.dataset.esp;
+            box.classList.add("hidden");
+          });
+        });
+      };
+
+      input.addEventListener("focus", renderSugestoes);
+      input.addEventListener("input", () => {
+        this.assiduidade[idx].medico = input.value;
+        renderSugestoes();
+      });
+      input.addEventListener("blur", () => setTimeout(() => box.classList.add("hidden"), 120));
     });
   }
 }
