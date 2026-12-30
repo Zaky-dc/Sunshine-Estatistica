@@ -441,7 +441,7 @@
         state.dataReferencia = doc.dataReferencia || dataRef;
         state.ficheiro = doc.ficheiro || "";
         state.transacoes = [];
-        state.docsAgrupados = [];
+        state.docsAgrupados = Array.isArray(doc.docsAgrupados) ? doc.docsAgrupados : [];
         state.funcs = doc.resumoFuncionarios || [];
         state.medicos = doc.resumoMedicos || [];
         state.totalGeral = doc.totalGeral || 0;
