@@ -136,13 +136,12 @@
         </div>
       </div>
 
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto mb-6">
         <table class="w-full text-sm text-left">
           <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
             <tr>
               <th class="no-print px-3 py-2.5 text-center" title="Marcar como prestador de serviço">Prest.</th>
               <th class="px-4 py-2.5">Médico Responsável</th>
-              <th class="px-4 py-2.5">Nº VD / Fatura</th>
               <th class="px-4 py-2.5 text-right">1450</th>
               <th class="px-4 py-2.5 text-right">1550</th>
               <th class="px-4 py-2.5 text-right">2100</th>
@@ -153,9 +152,37 @@
             </tr>
           </thead>
           <tbody id="tblMedicos" class="divide-y divide-slate-100">
-            <tr><td colspan="10" class="px-4 py-4 text-center text-slate-400">Sem dados carregados.</td></tr>
+            <tr><td colspan="9" class="px-4 py-4 text-center text-slate-400">Sem dados carregados.</td></tr>
           </tbody>
         </table>
+      </div>
+
+      <!-- Consulta rápida fora do relatório: agrupado por Nº VD / Fatura em ordem crescente -->
+      <div class="no-print bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">Pesquisa Rápida — Agrupado por Nº VD / Fatura (Crescente)</h3>
+            <p class="text-xs text-slate-500">Ferramenta interna de conferência; não entra na impressão PDF nem no Word.</p>
+          </div>
+          <input id="pesquisaDocNum" type="text" placeholder="Pesquisar Nº VD / Fatura ou médico..."
+            class="border border-slate-300 rounded px-3 py-1.5 text-xs bg-white w-64" />
+        </div>
+        <div class="overflow-x-auto max-h-80 overflow-y-auto border rounded-lg">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 text-slate-600 uppercase sticky top-0">
+              <tr>
+                <th class="px-3 py-2">Nº Doc.</th>
+                <th class="px-3 py-2">Tipo</th>
+                <th class="px-3 py-2">Médico Responsável</th>
+                <th class="px-3 py-2 text-right">Qtd.</th>
+                <th class="px-3 py-2 text-right">Total (MT)</th>
+              </tr>
+            </thead>
+            <tbody id="tblDocsAgrupados" class="divide-y divide-slate-100">
+              <tr><td colspan="5" class="px-3 py-3 text-center text-slate-400">Carregue um ficheiro Excel para pesquisar documentos.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -196,7 +223,6 @@
           </button>
         </div>
         <div id="linhasAssiduidadeMedicos" class="no-print space-y-2"></div>
-        <!-- Tabela limpa para PDF/Impressão sem corte de segundos em input[type=time] -->
         <div id="printAssiduidadeMedicos" class="print-only overflow-x-auto"></div>
       </div>
 
@@ -226,7 +252,7 @@
     const STORAGE_PRESTADORES = "prestadores_servicos_medicos";
 
     let prestadoresSet = new Set(JSON.parse(localStorage.getItem(STORAGE_PRESTADORES) || "[]"));
-    let state = { ficheiro: "", dataReferencia: "", transacoes: [], funcs: [], medicos: [], totalGeral: 0, totalDocs: 0, totalVD: 0, totalFact: 0, totalConsultas: 0 };
+    let state = { ficheiro: "", dataReferencia: "", transacoes: [], docsAgrupados: [], funcs: [], medicos: [], totalGeral: 0, totalDocs: 0, totalVD: 0, totalFact: 0, totalConsultas: 0 };
     let chartFunc = null;
 
     const fmtMT = (v) => Number(v || 0).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " MT";
@@ -297,7 +323,6 @@
       window.print();
     });
 
-    // Exportar Word (.doc) com gráfico embutido
     document.getElementById("btnExportWord").addEventListener("click", () => {
       prepararImpressaoAssiduidade();
       const chartImg = chartFunc ? chartFunc.toBase64Image() : "";
@@ -309,7 +334,7 @@
       ).join("");
 
       const medRows = medicosFiltrados.map(m =>
-        `<tr><td>${m.medico}</td><td>${(m.docsRefs || []).join(", ") || "-"}</td><td align="right">${m.c1450}</td><td align="right">${m.c1550}</td><td align="right">${m.c2100}</td><td align="right">${m.c2300}</td><td align="right"><b>${m.consultas}</b></td><td align="right">${fmtMT(m.total)}</td></tr>`
+        `<tr><td>${m.medico}</td><td align="right">${m.c1450}</td><td align="right">${m.c1550}</td><td align="right">${m.c2100}</td><td align="right">${m.c2300}</td><td align="right"><b>${m.consultas}</b></td><td align="right">${m.outros}</td><td align="right">${fmtMT(m.total)}</td></tr>`
       ).join("");
 
       const assidHtml = document.getElementById("printAssiduidadeMedicos").innerHTML;
@@ -334,7 +359,7 @@
           ${chartImg ? `<p style="text-align:center;margin-top:12px;"><img src="${chartImg}" style="max-width:100%;height:auto;" /></p>` : ""}
 
           <h2>2. Consultas por Médico (Filtrado)</h2>
-          <table><thead><tr><th>Médico</th><th>Nº VD / Fatura</th><th>1450</th><th>1550</th><th>2100</th><th>2300</th><th>Consultas</th><th>Total</th></tr></thead><tbody>${medRows}</tbody></table>
+          <table><thead><tr><th>Médico</th><th>1450</th><th>1550</th><th>2100</th><th>2300</th><th>Consultas</th><th>Outros</th><th>Total</th></tr></thead><tbody>${medRows}</tbody></table>
 
           <h2>3. Assiduidade de Médicos</h2>
           ${assidHtml}
@@ -366,6 +391,7 @@
 
     document.getElementById("filtroMedicoTexto").addEventListener("input", renderTabelaMedicos);
     document.getElementById("ocultarPrestadores").addEventListener("change", renderTabelaMedicos);
+    document.getElementById("pesquisaDocNum").addEventListener("input", renderDocsAgrupados);
     document.getElementById("btnLimparFiltroMed").addEventListener("click", () => {
       document.getElementById("filtroMedicoTexto").value = "";
       document.getElementById("ocultarPrestadores").checked = false;
@@ -373,7 +399,7 @@
     });
 
     document.getElementById("btnNovoDia").addEventListener("click", () => {
-      state = { ficheiro: "", dataReferencia: "", transacoes: [], funcs: [], medicos: [], totalGeral: 0, totalDocs: 0, totalVD: 0, totalFact: 0, totalConsultas: 0 };
+      state = { ficheiro: "", dataReferencia: "", transacoes: [], docsAgrupados: [], funcs: [], medicos: [], totalGeral: 0, totalDocs: 0, totalVD: 0, totalFact: 0, totalConsultas: 0 };
       document.getElementById("inputDataRef").value = "";
       document.getElementById("assiduidadeRecepcao").value = "";
       document.getElementById("reporteActividades").value = "";
@@ -415,6 +441,7 @@
         state.dataReferencia = doc.dataReferencia || dataRef;
         state.ficheiro = doc.ficheiro || "";
         state.transacoes = [];
+        state.docsAgrupados = [];
         state.funcs = doc.resumoFuncionarios || [];
         state.medicos = doc.resumoMedicos || [];
         state.totalGeral = doc.totalGeral || 0;
@@ -460,18 +487,24 @@
         const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
         const ws = wb.Sheets[wb.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json(ws, { defval: null });
-        const tx = rows.filter(r => r["Data"] && String(r["Data"]).trim() !== "").map(r => ({
-          data: String(r["Data"]).trim(),
-          tDoc: String(r["T.Doc."] || "").trim(),
-          nNum: r["N/Num."] != null && String(r["N/Num."]).trim() !== "" ? String(Math.trunc(Number(r["N/Num."])) || r["N/Num."]) : "",
-          func: String(r["Func."] || "SEM_FUNC").trim(),
-          medico: String(r["Médico Responsável"] || "SEM_MEDICO").trim(),
-          iva: Number(r["IVA"] || 0),
-          total: Number(r["Total"] || 0)
-        }));
+        const tx = rows.filter(r => r["Data"] && String(r["Data"]).trim() !== "").map(r => {
+          const rawNum = r["N/Num."];
+          const numLimpo = rawNum != null && String(rawNum).trim() !== ""
+            ? String(Number.isFinite(Number(rawNum)) ? Math.trunc(Number(rawNum)) : rawNum).trim()
+            : "";
+          return {
+            data: String(r["Data"]).trim(),
+            tDoc: String(r["T.Doc."] || "").trim(),
+            nNum: numLimpo,
+            func: String(r["Func."] || "SEM_FUNC").trim(),
+            medico: String(r["Médico Responsável"] || "SEM_MEDICO").trim(),
+            iva: Number(r["IVA"] || 0),
+            total: Number(r["Total"] || 0)
+          };
+        });
         if (!tx.length) return showStatus("Sem linhas válidas com coluna 'Data'.", true);
 
-        const mapFunc = {}, mapMed = {};
+        const mapFunc = {}, mapMed = {}, mapDocs = {};
         let totalGeral = 0, totalConsultas = 0, totalVD = 0, totalFact = 0;
 
         for (const t of tx) {
@@ -482,13 +515,9 @@
           if (t.tDoc === "VD") mapFunc[t.func].vd++; else mapFunc[t.func].fact++;
 
           if (!mapMed[t.medico]) {
-            mapMed[t.medico] = { medico: t.medico, docsRefs: [], c1450: 0, c1550: 0, c2100: 0, c2300: 0, consultas: 0, outros: 0, docs: 0, total: 0 };
+            mapMed[t.medico] = { medico: t.medico, c1450: 0, c1550: 0, c2100: 0, c2300: 0, consultas: 0, outros: 0, docs: 0, total: 0 };
           }
           const m = mapMed[t.medico];
-          if (t.nNum) {
-            const ref = `${t.tDoc || "DOC"} #${t.nNum}`;
-            if (!m.docsRefs.includes(ref)) m.docsRefs.push(ref);
-          }
           const arred = Math.round(t.total);
           m.docs++; m.total += t.total;
           if (arred === 1450) m.c1450++;
@@ -497,7 +526,20 @@
           else if (arred === 2300) m.c2300++;
           if (VALORES_CONSULTA.has(arred)) { m.consultas++; totalConsultas++; }
           else m.outros++;
+
+          const chaveDoc = `${t.tDoc || "DOC"}|${t.nNum || "S/N"}|${t.medico}`;
+          if (!mapDocs[chaveDoc]) {
+            mapDocs[chaveDoc] = { nNum: t.nNum || "-", tDoc: t.tDoc || "-", medico: t.medico, qtd: 0, total: 0 };
+          }
+          mapDocs[chaveDoc].qtd++;
+          mapDocs[chaveDoc].total += t.total;
         }
+
+        state.docsAgrupados = Object.values(mapDocs).sort((a, b) => {
+          const na = Number(a.nNum), nb = Number(b.nNum);
+          if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+          return String(a.nNum).localeCompare(String(b.nNum), "pt", { numeric: true });
+        });
 
         state.ficheiro = file.name;
         state.dataReferencia = tx[0].data;
@@ -517,7 +559,6 @@
       const lista = getMedicosFiltrados();
       document.getElementById("tblMedicos").innerHTML = lista.length
         ? lista.map(m => {
-            const refs = (m.docsRefs || []).slice(0, 4).join(", ") + ((m.docsRefs || []).length > 4 ? ` (+${m.docsRefs.length - 4})` : "");
             const checked = prestadoresSet.has(m.medico) ? "checked" : "";
             return `
               <tr class="hover:bg-slate-50">
@@ -525,7 +566,6 @@
                   <input type="checkbox" data-prest="${m.medico.replaceAll('"', '&quot;')}" ${checked} class="prest-chk rounded" />
                 </td>
                 <td class="px-4 py-2 font-medium">${m.medico}</td>
-                <td class="px-4 py-2 text-xs text-slate-600">${refs || "-"}</td>
                 <td class="px-4 py-2 text-right">${m.c1450}</td>
                 <td class="px-4 py-2 text-right">${m.c1550}</td>
                 <td class="px-4 py-2 text-right">${m.c2100}</td>
@@ -535,7 +575,7 @@
                 <td class="px-4 py-2 text-right font-semibold">${fmtMT(m.total)}</td>
               </tr>`;
           }).join("")
-        : `<tr><td colspan="10" class="px-4 py-4 text-center text-slate-400">Sem dados correspondentes ao filtro.</td></tr>`;
+        : `<tr><td colspan="9" class="px-4 py-4 text-center text-slate-400">Sem dados correspondentes ao filtro.</td></tr>`;
 
       document.querySelectorAll(".prest-chk").forEach(chk => {
         chk.addEventListener("change", () => {
@@ -546,6 +586,33 @@
           renderTabelaMedicos();
         });
       });
+    }
+
+    function renderDocsAgrupados() {
+      const termo = (document.getElementById("pesquisaDocNum").value || "").toLowerCase().trim();
+      const tbody = document.getElementById("tblDocsAgrupados");
+      if (!state.docsAgrupados.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-3 py-3 text-center text-slate-400">Sem documentos carregados nesta sessão.</td></tr>`;
+        return;
+      }
+      const filtrados = termo
+        ? state.docsAgrupados.filter(d =>
+            d.nNum.toLowerCase().includes(termo) ||
+            d.tDoc.toLowerCase().includes(termo) ||
+            d.medico.toLowerCase().includes(termo)
+          )
+        : state.docsAgrupados;
+
+      tbody.innerHTML = filtrados.length
+        ? filtrados.map(d => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-1.5 font-mono font-semibold text-slate-800">${d.nNum}</td>
+            <td class="px-3 py-1.5 text-slate-500">${d.tDoc}</td>
+            <td class="px-3 py-1.5">${d.medico}</td>
+            <td class="px-3 py-1.5 text-right">${d.qtd}</td>
+            <td class="px-3 py-1.5 text-right font-medium">${fmtMT(d.total)}</td>
+          </tr>`).join("")
+        : `<tr><td colspan="5" class="px-3 py-3 text-center text-slate-400">Nenhum documento encontrado para "${termo}".</td></tr>`;
     }
 
     function renderAll() {
@@ -559,6 +626,7 @@
         : `<tr><td colspan="6" class="px-4 py-4 text-center text-slate-400">Sem dados carregados.</td></tr>`;
 
       renderTabelaMedicos();
+      renderDocsAgrupados();
 
       if (chartFunc) chartFunc.destroy();
       if (state.funcs.length) {
