@@ -463,5 +463,12 @@
     // Inicializar sidebar ao abrir
     loadSidebar();
   </script>
+  <script type="module">
+  import { GestorMedicos } from "./js/medicos.js";
+
+  const gestorMedicos = new GestorMedicos({ onStatus: showStatus });
+  gestorMedicos.init();
+  window.gestorMedicos = gestorMedicos; // útil se quiseres aceder fora do módulo
+</script>
 </body>
 </html>
