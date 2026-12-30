@@ -162,8 +162,11 @@
       </div>
 
       <div class="mb-4">
-        <div class="flex items-center justify-between mb-2">
-          <label class="text-xs font-semibold text-slate-700 uppercase">Assiduidade de Médicos (Autocomplete / Entrada / Saída)</label>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div>
+            <label class="text-xs font-semibold text-slate-700 uppercase">Assiduidade de Médicos (Agenda / Chegada / Saída)</label>
+            <p id="resumoAtrasosMedicos" class="text-xs text-slate-500 mt-0.5">Registos: 0 · Atrasos: 0 (0 min) · Faltas: 0</p>
+          </div>
           <button id="btnAddLinhaAssid" type="button" class="no-print text-xs bg-slate-800 text-white px-2.5 py-1 rounded hover:bg-slate-900">
             + Registar Médico
           </button>
@@ -275,7 +278,8 @@
         document.getElementById("subHeader").textContent = `A visualizar dados guardados de ${state.dataReferencia}${state.ficheiro ? ' (' + state.ficheiro + ')' : ''}`;
 
         const rel = doc.relatorioDiario || {};
-        window.gestorMedicos?.setAssiduidade(rel.assiduidadeMedicosLista || []);
+        const linhasSalvas = rel.resumoAssiduidadeMedicos?.linhas || rel.assiduidadeMedicosLista || [];
+        window.gestorMedicos?.setAssiduidade(linhasSalvas);
         document.getElementById("assiduidadeRecepcao").value = rel.assiduidadeRecepcao || "";
         document.getElementById("reporteActividades").value = rel.reporteActividades || "";
         document.getElementById("planificacaoActividades").value = rel.planificacaoActividades || "";
@@ -380,8 +384,13 @@
       const dataRef = document.getElementById("inputDataRef").value.trim() || state.dataReferencia;
       if (!dataRef) return showStatus("Indica uma Data Ref. (ou carrega um Excel) antes de guardar.", true);
 
+      const resumoAssiduidadeMedicos = window.gestorMedicos?.getResumoAssiduidade() || {
+        linhas: [], totalMedicos: 0, totalAtrasos: 0, minutosAtrasoTotal: 0, totalFaltas: 0
+      };
+
       const relatorioDiario = {
-        assiduidadeMedicosLista: window.gestorMedicos?.getAssiduidade() || [],
+        assiduidadeMedicosLista: resumoAssiduidadeMedicos.linhas,
+        resumoAssiduidadeMedicos,
         assiduidadeRecepcao: document.getElementById("assiduidadeRecepcao").value,
         reporteActividades: document.getElementById("reporteActividades").value,
         planificacaoActividades: document.getElementById("planificacaoActividades").value,
