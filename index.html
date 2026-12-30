@@ -96,7 +96,27 @@
 
     <!-- Secção 1: Funcionários -->
     <section id="tab-funcionarios" class="tab-panel print-block mb-8">
-      <h2 class="text-base font-bold text-slate-800 mb-3">1. Faturação por Funcionário</h2>
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <h2 class="text-base font-bold text-slate-800">1. Faturação por Funcionário</h2>
+        <div class="no-print flex flex-wrap items-center gap-2 text-xs">
+          <input id="filtroFuncTexto" type="text" placeholder="Pesquisar funcionário..."
+            class="border border-slate-300 rounded px-2.5 py-1.5 bg-white w-48" />
+          <select id="filtroFuncTipo" class="border border-slate-300 rounded px-2.5 py-1.5 bg-white">
+            <option value="todos">Todos os docs</option>
+            <option value="vd">Apenas VDs</option>
+            <option value="fact">Apenas Faturas</option>
+          </select>
+          <select id="ordenarFunc" class="border border-slate-300 rounded px-2.5 py-1.5 bg-white">
+            <option value="total_desc">Maior Total (MT)</option>
+            <option value="docs_desc">Mais Documentos</option>
+            <option value="nome_asc">Nome (A–Z)</option>
+          </select>
+          <button id="btnLimparFiltroFunc" type="button" class="px-2.5 py-1.5 rounded bg-slate-200 hover:bg-slate-300">
+            Limpar
+          </button>
+        </div>
+      </div>
+
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto mb-4">
         <table class="w-full text-sm text-left">
           <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
@@ -179,7 +199,7 @@
               </tr>
             </thead>
             <tbody id="tblDocsAgrupados" class="divide-y divide-slate-100">
-              <tr><td colspan="5" class="px-3 py-3 text-center text-slate-400">Carregue um ficheiro Excel para pesquisar consultas.</td></tr>
+              <tr><td colspan="5" class="px-3 py-3 text-center text-slate-400">Carregue um ficheiro Excel ou selecione uma data guardada.</td></tr>
             </tbody>
           </table>
         </div>
@@ -326,10 +346,11 @@
     document.getElementById("btnExportWord").addEventListener("click", () => {
       prepararImpressaoAssiduidade();
       const chartImg = chartFunc ? chartFunc.toBase64Image() : "";
+      const funcsFiltrados = getFuncsFiltrados();
       const medicosFiltrados = getMedicosFiltrados();
       const dataRef = document.getElementById("inputDataRef").value.trim() || state.dataReferencia || "Sem data";
 
-      const funcsRows = state.funcs.map(f =>
+      const funcsRows = funcsFiltrados.map(f =>
         `<tr><td>${f.func}</td><td align="right">${f.fact}</td><td align="right">${f.vd}</td><td align="right">${f.docs}</td><td align="right">${fmtMT(f.iva)}</td><td align="right">${fmtMT(f.total)}</td></tr>`
       ).join("");
 
@@ -377,6 +398,59 @@
       a.download = `relatorio_${dataRef.replaceAll("/", "-")}.doc`;
       a.click();
       showStatus("Relatório Word (.doc) exportado com gráfico incluído.");
+    });
+
+    function getFuncsFiltrados() {
+      const termo = (document.getElementById("filtroFuncTexto")?.value || "").toLowerCase().trim();
+      const tipo = document.getElementById("filtroFuncTipo")?.value || "todos";
+      const ordem = document.getElementById("ordenarFunc")?.value || "total_desc";
+
+      const filtrados = state.funcs.filter(f => {
+        if (termo && !String(f.func).toLowerCase().includes(termo)) return false;
+        if (tipo === "vd" && Number(f.vd || 0) <= 0) return false;
+        if (tipo === "fact" && Number(f.fact || 0) <= 0) return false;
+        return true;
+      });
+
+      filtrados.sort((a, b) => {
+        if (ordem === "docs_desc") return b.docs - a.docs;
+        if (ordem === "nome_asc") return String(a.func).localeCompare(String(b.func), "pt");
+        return b.total - a.total;
+      });
+
+      return filtrados;
+    }
+
+    function renderTabelaEChartFuncs() {
+      const lista = getFuncsFiltrados();
+      const tbody = document.getElementById("tblFuncs");
+
+      tbody.innerHTML = lista.length
+        ? lista.map(f => `<tr class="hover:bg-slate-50"><td class="px-4 py-2 font-medium">${f.func}</td><td class="px-4 py-2 text-right">${f.fact}</td><td class="px-4 py-2 text-right">${f.vd}</td><td class="px-4 py-2 text-right font-semibold">${f.docs}</td><td class="px-4 py-2 text-right">${fmtMT(f.iva)}</td><td class="px-4 py-2 text-right font-semibold">${fmtMT(f.total)}</td></tr>`).join("")
+        : `<tr><td colspan="6" class="px-4 py-4 text-center text-slate-400">Sem funcionários correspondentes ao filtro.</td></tr>`;
+
+      if (chartFunc) chartFunc.destroy();
+      if (lista.length) {
+        const tipo = document.getElementById("filtroFuncTipo")?.value || "todos";
+        const serie = lista.map(f => tipo === "vd" ? f.vd : tipo === "fact" ? f.fact : f.total);
+        const label = tipo === "vd" ? "Qtd. VDs" : tipo === "fact" ? "Qtd. Faturas" : "Total (MT)";
+
+        chartFunc = new Chart(document.getElementById("chartFuncs"), {
+          type: "bar",
+          data: { labels: lista.map(f => f.func), datasets: [{ label, data: serie, backgroundColor: "#2563eb", borderRadius: 6 }] },
+          options: { animation: false, plugins: { legend: { display: false } } }
+        });
+      }
+    }
+
+    document.getElementById("filtroFuncTexto").addEventListener("input", renderTabelaEChartFuncs);
+    document.getElementById("filtroFuncTipo").addEventListener("change", renderTabelaEChartFuncs);
+    document.getElementById("ordenarFunc").addEventListener("change", renderTabelaEChartFuncs);
+    document.getElementById("btnLimparFiltroFunc").addEventListener("click", () => {
+      document.getElementById("filtroFuncTexto").value = "";
+      document.getElementById("filtroFuncTipo").value = "todos";
+      document.getElementById("ordenarFunc").value = "total_desc";
+      renderTabelaEChartFuncs();
     });
 
     function getMedicosFiltrados() {
@@ -596,7 +670,7 @@
       const termo = (document.getElementById("pesquisaDocNum").value || "").toLowerCase().trim();
       const tbody = document.getElementById("tblDocsAgrupados");
       if (!state.docsAgrupados.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="px-3 py-3 text-center text-slate-400">Sem consultas (1450/1550/2100/2300) carregadas nesta sessão.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="px-3 py-3 text-center text-slate-400">Sem consultas (1450/1550/2100/2300) carregadas para esta data.</td></tr>`;
         return;
       }
       const filtrados = termo
@@ -625,21 +699,9 @@
       document.getElementById("kpiFuncs").textContent = state.funcs.length;
       document.getElementById("kpiConsultas").textContent = state.totalConsultas;
 
-      document.getElementById("tblFuncs").innerHTML = state.funcs.length
-        ? state.funcs.map(f => `<tr class="hover:bg-slate-50"><td class="px-4 py-2 font-medium">${f.func}</td><td class="px-4 py-2 text-right">${f.fact}</td><td class="px-4 py-2 text-right">${f.vd}</td><td class="px-4 py-2 text-right font-semibold">${f.docs}</td><td class="px-4 py-2 text-right">${fmtMT(f.iva)}</td><td class="px-4 py-2 text-right font-semibold">${fmtMT(f.total)}</td></tr>`).join("")
-        : `<tr><td colspan="6" class="px-4 py-4 text-center text-slate-400">Sem dados carregados.</td></tr>`;
-
+      renderTabelaEChartFuncs();
       renderTabelaMedicos();
       renderDocsAgrupados();
-
-      if (chartFunc) chartFunc.destroy();
-      if (state.funcs.length) {
-        chartFunc = new Chart(document.getElementById("chartFuncs"), {
-          type: "bar",
-          data: { labels: state.funcs.map(f => f.func), datasets: [{ label: "Total (MT)", data: state.funcs.map(f => f.total), backgroundColor: "#2563eb", borderRadius: 6 }] },
-          options: { animation: false, plugins: { legend: { display: false } } }
-        });
-      }
     }
 
     document.getElementById("btnSaveMongo").addEventListener("click", async () => {
