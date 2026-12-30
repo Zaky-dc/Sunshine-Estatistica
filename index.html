@@ -156,20 +156,27 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Assiduidade de Médicos</label>
-          <textarea id="assiduidadeMedicos" rows="4"
-            placeholder="Ex.: Dr. X (atraso 20 min), Dra. Y (presente), Dr. Z (falta justificada)..."
-            class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Assiduidade do Pessoal da Recepção</label>
-          <textarea id="assiduidadeRecepcao" rows="4"
-            placeholder="Ex.: Equipa completa, trocas de turno, atrasos ou ausências..."
-            class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
-        </div>
-      </div>
+      <!-- Gestão de Médicos (Adicionar / Remover) -->
+<div class="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-xl no-print">
+  <h3 class="text-sm font-bold text-slate-800 mb-2">Gerir Lista de Médicos (MongoDB)</h3>
+  <div class="flex flex-wrap gap-2 mb-3">
+    <input id="novoMedNome" type="text" placeholder="Nome do médico" class="border rounded px-2.5 py-1.5 text-sm flex-1 min-w-[180px]" />
+    <input id="novoMedEsp" type="text" placeholder="Especialidade" class="border rounded px-2.5 py-1.5 text-sm w-48" />
+    <button id="btnAddMed" class="bg-blue-600 text-white text-sm px-4 py-1.5 rounded hover:bg-blue-700">+ Adicionar</button>
+  </div>
+  <div id="listaMedicosGestao" class="max-h-40 overflow-y-auto divide-y divide-slate-200 text-xs bg-white rounded border"></div>
+</div>
+
+<!-- Assiduidade de Médicos com Horas e Minutos -->
+<div class="mb-4">
+  <div class="flex items-center justify-between mb-2">
+    <label class="text-xs font-semibold text-slate-700 uppercase">Assiduidade de Médicos (Entrada / Saída)</label>
+    <button id="btnAddLinhaAssid" type="button" class="no-print text-xs bg-slate-800 text-white px-2.5 py-1 rounded hover:bg-slate-900">
+      + Registar Médico
+    </button>
+  </div>
+  <div id="linhasAssiduidadeMedicos" class="space-y-2"></div>
+</div>
 
       <div class="space-y-4">
         <div>
