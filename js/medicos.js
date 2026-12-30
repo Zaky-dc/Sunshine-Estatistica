@@ -1,5 +1,27 @@
 const API_MEDICOS = "/api/medicos";
 
+export function extrairMedicosDoWorkbook(workbook) {
+  const sheetName = workbook.SheetNames[0];
+  const ws = workbook.Sheets[sheetName];
+  // header: 1 devolve matriz de linhas (ideal para folhas com título/colunas deslocadas)
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+
+  const mapa = new Map();
+
+  for (const row of rows) {
+    const nome = String(row[1] ?? "").trim();
+    const esp = String(row[2] ?? "").trim();
+
+    if (!nome || !esp) continue;
+    if (nome.toLowerCase() === "nome de medico" || esp.toLowerCase() === "especialidade") continue;
+    if (/^\d[\d\s/]+$/.test(esp)) continue; // ignora telefones soltos como "845932056"
+
+    mapa.set(nome.toLowerCase(), { nome, especialidade: esp });
+  }
+
+  return Array.from(mapa.values());
+}
+
 export class GestorMedicos {
   constructor({
     listaElId = "listaMedicosGestao",
