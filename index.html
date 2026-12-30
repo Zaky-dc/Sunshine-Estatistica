@@ -15,20 +15,19 @@
       .print-block { display: block !important; }
       .print-break { page-break-before: always; }
       .shadow-sm, .border { box-shadow: none !important; }
-      textarea { border: 1px solid #cbd5e1 !important; overflow: visible !important; }
+      textarea, input { border: 1px solid #cbd5e1 !important; }
     }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex">
 
-  <!-- SIDEBAR -->
   <aside class="no-print w-64 bg-slate-900 text-slate-100 flex-shrink-0 flex flex-col min-h-screen">
     <div class="p-4 border-b border-slate-800">
       <h2 class="text-base font-bold tracking-tight">Histórico Diário</h2>
       <p class="text-xs text-slate-400">Clique numa data para carregar</p>
     </div>
     <div class="p-3">
-      <button id="btnNovoDia" class="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold transition">
+      <button id="btnNovoDia" type="button" class="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold transition">
         + Novo Carregamento / Dia
       </button>
     </div>
@@ -37,38 +36,33 @@
     </nav>
   </aside>
 
-  <!-- CONTEÚDO PRINCIPAL -->
   <main class="flex-1 p-6 max-w-6xl mx-auto">
-    <!-- Header -->
     <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
       <div>
         <h1 class="text-2xl font-bold text-slate-900">Relatório Diário de Faturação & Operações</h1>
         <p id="subHeader" class="text-sm text-slate-500">Carregue um Excel ou selecione uma data no menu lateral.</p>
       </div>
       <div class="no-print flex flex-wrap gap-2">
-        <button id="btnSaveMongo"
+        <button id="btnSaveMongo" type="button"
           class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 transition">
           Guardar no MongoDB
         </button>
-        <button id="btnPrint"
+        <button id="btnPrint" type="button"
           class="px-4 py-2 rounded-lg bg-slate-800 text-white text-sm font-medium hover:bg-slate-900 transition">
           Imprimir / PDF
         </button>
       </div>
     </header>
 
-    <!-- Upload Area -->
     <section id="dropZone"
       class="no-print bg-white border-2 border-dashed border-slate-300 rounded-xl p-5 text-center mb-6 cursor-pointer hover:border-blue-500 transition">
       <input id="fileInput" type="file" accept=".xls,.xlsx" class="hidden" />
-      <p class="text-sm font-medium text-slate-700">Arraste o Excel (.xls / .xlsx) para aqui ou <span class="text-blue-600 underline">clique para selecionar</span></p>
+      <p class="text-sm font-medium text-slate-700">Arraste o Excel de faturação (.xls / .xlsx) ou <span class="text-blue-600 underline">clique para selecionar</span></p>
       <p id="fileInfo" class="text-xs text-slate-400 mt-1">Os dados ficam prontos para rever, completar com o formulário diário e guardar no MongoDB.</p>
     </section>
 
-    <!-- Status -->
     <div id="statusBox" class="no-print hidden mb-5 p-3 rounded-lg text-sm font-medium"></div>
 
-    <!-- KPI Cards -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
       <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
         <p class="text-xs text-slate-500 uppercase">Total Faturado</p>
@@ -88,14 +82,12 @@
       </div>
     </section>
 
-    <!-- Tabs -->
     <div class="no-print flex gap-2 mb-4 border-b border-slate-200">
-      <button data-tab="funcionarios" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-blue-600 text-blue-600">Funcionários</button>
-      <button data-tab="medicos" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800">Consultas por Médico</button>
-      <button data-tab="relatorio" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800">Relatório Diário (Formulário)</button>
+      <button data-tab="funcionarios" type="button" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-blue-600 text-blue-600">Funcionários</button>
+      <button data-tab="medicos" type="button" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800">Consultas por Médico</button>
+      <button data-tab="relatorio" type="button" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800">Relatório Diário (Formulário)</button>
     </div>
 
-    <!-- Secção 1: Funcionários -->
     <section id="tab-funcionarios" class="tab-panel print-block mb-8">
       <h2 class="text-base font-bold text-slate-800 mb-3">1. Faturação por Funcionário</h2>
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto mb-4">
@@ -120,7 +112,6 @@
       </div>
     </section>
 
-    <!-- Secção 2: Médicos -->
     <section id="tab-medicos" class="tab-panel hidden print-block mb-8">
       <h2 class="text-base font-bold text-slate-800 mb-3">2. Consultas por Médico (1450 / 1550 / 2100 / 2300 MT)</h2>
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
@@ -145,57 +136,57 @@
       </div>
     </section>
 
-    <!-- Secção 3: Formulário Diário -->
     <section id="tab-relatorio" class="tab-panel hidden print-block print-break bg-white rounded-xl p-6 shadow-sm border border-slate-200">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-base font-bold text-slate-800">3. Relatório Operacional Diário</h2>
         <div class="flex items-center gap-2 text-xs">
           <label for="inputDataRef" class="font-medium text-slate-600">Data Ref.:</label>
-          <input id="inputDataRef" type="text" placeholder="DD/MM/AAAA"
-            class="border border-slate-300 rounded px-2 py-1 text-xs w-28" />
+          <input id="inputDataRef" type="text" placeholder="DD/MM/AAAA" class="border border-slate-300 rounded px-2 py-1 text-xs w-28" />
         </div>
       </div>
 
-      <!-- Gestão de Médicos (Adicionar / Remover) -->
-<div class="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-xl no-print">
-  <h3 class="text-sm font-bold text-slate-800 mb-2">Gerir Lista de Médicos (MongoDB)</h3>
-  <div class="flex flex-wrap gap-2 mb-3">
-    <input id="novoMedNome" type="text" placeholder="Nome do médico" class="border rounded px-2.5 py-1.5 text-sm flex-1 min-w-[180px]" />
-    <input id="novoMedEsp" type="text" placeholder="Especialidade" class="border rounded px-2.5 py-1.5 text-sm w-48" />
-    <button id="btnAddMed" class="bg-blue-600 text-white text-sm px-4 py-1.5 rounded hover:bg-blue-700">+ Adicionar</button>
-  </div>
-  <div id="listaMedicosGestao" class="max-h-40 overflow-y-auto divide-y divide-slate-200 text-xs bg-white rounded border"></div>
-</div>
+      <div class="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-xl no-print">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h3 class="text-sm font-bold text-slate-800">Gerir Lista de Médicos (MongoDB)</h3>
+          <label class="px-3 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-xs font-medium cursor-pointer">
+            Importar Agenda (.xlsx)
+            <input id="inputAgendaMedicos" type="file" accept=".xls,.xlsx" class="hidden" />
+          </label>
+        </div>
+        <div class="flex flex-wrap gap-2 mb-3">
+          <input id="novoMedNome" type="text" placeholder="Nome do médico" class="border rounded px-2.5 py-1.5 text-sm flex-1 min-w-[180px]" />
+          <input id="novoMedEsp" type="text" placeholder="Especialidade" class="border rounded px-2.5 py-1.5 text-sm w-48" />
+          <button id="btnAddMed" type="button" class="bg-blue-600 text-white text-sm px-4 py-1.5 rounded hover:bg-blue-700">+ Adicionar</button>
+        </div>
+        <div id="listaMedicosGestao" class="max-h-40 overflow-y-auto divide-y divide-slate-200 text-xs bg-white rounded border"></div>
+      </div>
 
-<!-- Assiduidade de Médicos com Horas e Minutos -->
-<div class="mb-4">
-  <div class="flex items-center justify-between mb-2">
-    <label class="text-xs font-semibold text-slate-700 uppercase">Assiduidade de Médicos (Entrada / Saída)</label>
-    <button id="btnAddLinhaAssid" type="button" class="no-print text-xs bg-slate-800 text-white px-2.5 py-1 rounded hover:bg-slate-900">
-      + Registar Médico
-    </button>
-  </div>
-  <div id="linhasAssiduidadeMedicos" class="space-y-2"></div>
-</div>
+      <div class="mb-4">
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-xs font-semibold text-slate-700 uppercase">Assiduidade de Médicos (Autocomplete / Entrada / Saída)</label>
+          <button id="btnAddLinhaAssid" type="button" class="no-print text-xs bg-slate-800 text-white px-2.5 py-1 rounded hover:bg-slate-900">
+            + Registar Médico
+          </button>
+        </div>
+        <div id="linhasAssiduidadeMedicos" class="space-y-2"></div>
+      </div>
 
       <div class="space-y-4">
         <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Assiduidade do Pessoal da Recepção</label>
+          <textarea id="assiduidadeRecepcao" rows="3" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none"></textarea>
+        </div>
+        <div>
           <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Reporte de Actividades e Como Resolvi</label>
-          <textarea id="reporteActividades" rows="4"
-            placeholder="Descreva as ocorrências do dia, reclamações, falhas técnicas ou de escala e as soluções aplicadas..."
-            class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+          <textarea id="reporteActividades" rows="4" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none"></textarea>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Planificação de Actividades</label>
-          <textarea id="planificacaoActividades" rows="3"
-            placeholder="Prioridades, escalas ou pendências para o próximo dia..."
-            class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+          <textarea id="planificacaoActividades" rows="3" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none"></textarea>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Sugestões</label>
-          <textarea id="sugestoes" rows="3"
-            placeholder="Sugestões de melhoria para a direção / equipa..."
-            class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+          <textarea id="sugestoes" rows="3" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none"></textarea>
         </div>
       </div>
     </section>
@@ -214,7 +205,6 @@
       box.className = `no-print mb-5 p-3 rounded-lg text-sm font-medium ${isError ? "bg-red-50 text-red-700 border border-red-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"}`;
     }
 
-    // Tabs
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach(b => {
@@ -228,46 +218,43 @@
       });
     });
 
-    // Print PDF
     document.getElementById("btnPrint").addEventListener("click", () => window.print());
 
-    // Novo dia
     document.getElementById("btnNovoDia").addEventListener("click", () => {
       state = { ficheiro: "", dataReferencia: "", transacoes: [], funcs: [], medicos: [], totalGeral: 0, totalDocs: 0, totalVD: 0, totalFact: 0, totalConsultas: 0 };
       document.getElementById("inputDataRef").value = "";
-      document.getElementById("assiduidadeMedicos").value = "";
       document.getElementById("assiduidadeRecepcao").value = "";
       document.getElementById("reporteActividades").value = "";
       document.getElementById("planificacaoActividades").value = "";
       document.getElementById("sugestoes").value = "";
+      window.gestorMedicos?.setAssiduidade([]);
       document.getElementById("subHeader").textContent = "Novo registo — carregue um ficheiro Excel ou preencha o formulário.";
       renderAll();
     });
 
-    // Sidebar: Carregar lista de datas salvas
     async function loadSidebar() {
       const listEl = document.getElementById("sidebarList");
       try {
         const resp = await fetch("/api/estatisticas");
         if (!resp.ok) throw new Error("Falha ao listar datas");
         const { datas } = await resp.json();
-        if (!datas || !datas.length) {
+        if (!datas?.length) {
           listEl.innerHTML = `<p class="text-xs text-slate-400 px-2 py-2">Nenhuma data guardada ainda.</p>`;
           return;
         }
         listEl.innerHTML = datas.map(d => `
-          <button onclick="loadByDate('${d.dataReferencia}')"
-            class="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-800 transition ${state.dataReferencia === d.dataReferencia ? 'bg-slate-800 border border-blue-500' : ''}">
+          <button type="button" data-date="${d.dataReferencia}"
+            class="sidebar-date w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-800 transition ${state.dataReferencia === d.dataReferencia ? 'bg-slate-800 border border-blue-500' : ''}">
             <div class="font-semibold text-slate-100">${d.dataReferencia}</div>
             <div class="text-xs text-slate-400">${d.totalDocs || 0} docs · ${fmtMT(d.totalGeral || 0)}</div>
           </button>`).join("");
+        listEl.querySelectorAll(".sidebar-date").forEach(b => b.addEventListener("click", () => loadByDate(b.dataset.date)));
       } catch {
         listEl.innerHTML = `<p class="text-xs text-red-400 px-2 py-2">Erro ao carregar histórico.</p>`;
       }
     }
 
-    // Carregar um dia específico do MongoDB
-    window.loadByDate = async (dataRef) => {
+    async function loadByDate(dataRef) {
       try {
         const resp = await fetch(`/api/estatisticas?data=${encodeURIComponent(dataRef)}`);
         if (!resp.ok) throw new Error("Registo não encontrado");
@@ -275,7 +262,7 @@
 
         state.dataReferencia = doc.dataReferencia || dataRef;
         state.ficheiro = doc.ficheiro || "";
-        state.transacoes = []; // não precisa reenviar transações antigas se só editar o formulário
+        state.transacoes = [];
         state.funcs = doc.resumoFuncionarios || [];
         state.medicos = doc.resumoMedicos || [];
         state.totalGeral = doc.totalGeral || 0;
@@ -288,7 +275,7 @@
         document.getElementById("subHeader").textContent = `A visualizar dados guardados de ${state.dataReferencia}${state.ficheiro ? ' (' + state.ficheiro + ')' : ''}`;
 
         const rel = doc.relatorioDiario || {};
-        document.getElementById("assiduidadeMedicos").value = rel.assiduidadeMedicos || "";
+        window.gestorMedicos?.setAssiduidade(rel.assiduidadeMedicosLista || []);
         document.getElementById("assiduidadeRecepcao").value = rel.assiduidadeRecepcao || "";
         document.getElementById("reporteActividades").value = rel.reporteActividades || "";
         document.getElementById("planificacaoActividades").value = rel.planificacaoActividades || "";
@@ -300,9 +287,8 @@
       } catch (err) {
         showStatus(`Erro ao carregar ${dataRef}: ${err.message}`, true);
       }
-    };
+    }
 
-    // Upload Excel
     const dropZone = document.getElementById("dropZone");
     const fileInput = document.getElementById("fileInput");
     dropZone.addEventListener("click", () => fileInput.click());
@@ -313,9 +299,7 @@
       dropZone.classList.remove("border-blue-500", "bg-blue-50");
       if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
     });
-    fileInput.addEventListener("change", e => {
-      if (e.target.files.length) handleFile(e.target.files[0]);
-    });
+    fileInput.addEventListener("change", e => { if (e.target.files.length) handleFile(e.target.files[0]); });
 
     function handleFile(file) {
       const reader = new FileReader();
@@ -323,7 +307,6 @@
         const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
         const ws = wb.Sheets[wb.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json(ws, { defval: null });
-
         const tx = rows.filter(r => r["Data"] && String(r["Data"]).trim() !== "").map(r => ({
           data: String(r["Data"]).trim(),
           tDoc: String(r["T.Doc."] || "").trim(),
@@ -332,7 +315,6 @@
           iva: Number(r["IVA"] || 0),
           total: Number(r["Total"] || 0)
         }));
-
         if (!tx.length) return showStatus("Sem linhas válidas com coluna 'Data'.", true);
 
         const mapFunc = {}, mapMed = {};
@@ -341,7 +323,6 @@
         for (const t of tx) {
           totalGeral += t.total;
           if (t.tDoc === "VD") totalVD++; else totalFact++;
-
           if (!mapFunc[t.func]) mapFunc[t.func] = { func: t.func, fact: 0, vd: 0, docs: 0, iva: 0, total: 0 };
           mapFunc[t.func].docs++; mapFunc[t.func].iva += t.iva; mapFunc[t.func].total += t.total;
           if (t.tDoc === "VD") mapFunc[t.func].vd++; else mapFunc[t.func].fact++;
@@ -362,11 +343,7 @@
         state.transacoes = tx;
         state.funcs = Object.values(mapFunc).sort((a, b) => b.total - a.total);
         state.medicos = Object.values(mapMed).sort((a, b) => b.consultas - a.consultas || b.total - a.total);
-        state.totalGeral = totalGeral;
-        state.totalDocs = tx.length;
-        state.totalVD = totalVD;
-        state.totalFact = totalFact;
-        state.totalConsultas = totalConsultas;
+        state.totalGeral = totalGeral; state.totalDocs = tx.length; state.totalVD = totalVD; state.totalFact = totalFact; state.totalConsultas = totalConsultas;
 
         document.getElementById("inputDataRef").value = state.dataReferencia;
         document.getElementById("subHeader").textContent = `Ficheiro carregado: ${file.name} (${state.dataReferencia})`;
@@ -382,52 +359,29 @@
       document.getElementById("kpiConsultas").textContent = state.totalConsultas;
 
       document.getElementById("tblFuncs").innerHTML = state.funcs.length
-        ? state.funcs.map(f => `
-          <tr class="hover:bg-slate-50">
-            <td class="px-4 py-2 font-medium">${f.func}</td>
-            <td class="px-4 py-2 text-right">${f.fact}</td>
-            <td class="px-4 py-2 text-right">${f.vd}</td>
-            <td class="px-4 py-2 text-right font-semibold">${f.docs}</td>
-            <td class="px-4 py-2 text-right">${fmtMT(f.iva)}</td>
-            <td class="px-4 py-2 text-right font-semibold">${fmtMT(f.total)}</td>
-          </tr>`).join("")
+        ? state.funcs.map(f => `<tr class="hover:bg-slate-50"><td class="px-4 py-2 font-medium">${f.func}</td><td class="px-4 py-2 text-right">${f.fact}</td><td class="px-4 py-2 text-right">${f.vd}</td><td class="px-4 py-2 text-right font-semibold">${f.docs}</td><td class="px-4 py-2 text-right">${fmtMT(f.iva)}</td><td class="px-4 py-2 text-right font-semibold">${fmtMT(f.total)}</td></tr>`).join("")
         : `<tr><td colspan="6" class="px-4 py-4 text-center text-slate-400">Sem dados carregados.</td></tr>`;
 
       document.getElementById("tblMedicos").innerHTML = state.medicos.length
-        ? state.medicos.map(m => `
-          <tr class="hover:bg-slate-50">
-            <td class="px-4 py-2 font-medium">${m.medico}</td>
-            <td class="px-4 py-2 text-right">${m.c1450}</td>
-            <td class="px-4 py-2 text-right">${m.c1550}</td>
-            <td class="px-4 py-2 text-right">${m.c2100}</td>
-            <td class="px-4 py-2 text-right">${m.c2300}</td>
-            <td class="px-4 py-2 text-right font-bold text-blue-700">${m.consultas}</td>
-            <td class="px-4 py-2 text-right text-slate-500">${m.outros}</td>
-            <td class="px-4 py-2 text-right">${m.docs}</td>
-            <td class="px-4 py-2 text-right font-semibold">${fmtMT(m.total)}</td>
-          </tr>`).join("")
+        ? state.medicos.map(m => `<tr class="hover:bg-slate-50"><td class="px-4 py-2 font-medium">${m.medico}</td><td class="px-4 py-2 text-right">${m.c1450}</td><td class="px-4 py-2 text-right">${m.c1550}</td><td class="px-4 py-2 text-right">${m.c2100}</td><td class="px-4 py-2 text-right">${m.c2300}</td><td class="px-4 py-2 text-right font-bold text-blue-700">${m.consultas}</td><td class="px-4 py-2 text-right text-slate-500">${m.outros}</td><td class="px-4 py-2 text-right">${m.docs}</td><td class="px-4 py-2 text-right font-semibold">${fmtMT(m.total)}</td></tr>`).join("")
         : `<tr><td colspan="9" class="px-4 py-4 text-center text-slate-400">Sem dados carregados.</td></tr>`;
 
       if (chartFunc) chartFunc.destroy();
       if (state.funcs.length) {
         chartFunc = new Chart(document.getElementById("chartFuncs"), {
           type: "bar",
-          data: {
-            labels: state.funcs.map(f => f.func),
-            datasets: [{ label: "Total (MT)", data: state.funcs.map(f => f.total), backgroundColor: "#2563eb", borderRadius: 6 }]
-          },
+          data: { labels: state.funcs.map(f => f.func), datasets: [{ label: "Total (MT)", data: state.funcs.map(f => f.total), backgroundColor: "#2563eb", borderRadius: 6 }] },
           options: { plugins: { legend: { display: false } } }
         });
       }
     }
 
-    // Guardar Excel + Formulário no MongoDB
     document.getElementById("btnSaveMongo").addEventListener("click", async () => {
       const dataRef = document.getElementById("inputDataRef").value.trim() || state.dataReferencia;
       if (!dataRef) return showStatus("Indica uma Data Ref. (ou carrega um Excel) antes de guardar.", true);
 
       const relatorioDiario = {
-        assiduidadeMedicos: document.getElementById("assiduidadeMedicos").value,
+        assiduidadeMedicosLista: window.gestorMedicos?.getAssiduidade() || [],
         assiduidadeRecepcao: document.getElementById("assiduidadeRecepcao").value,
         reporteActividades: document.getElementById("reporteActividades").value,
         planificacaoActividades: document.getElementById("planificacaoActividades").value,
@@ -435,18 +389,12 @@
       };
 
       const btn = document.getElementById("btnSaveMongo");
-      btn.disabled = true;
-      btn.textContent = "A guardar...";
+      btn.disabled = true; btn.textContent = "A guardar...";
       try {
         const resp = await fetch("/api/estatisticas", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            dataReferencia: dataRef,
-            ficheiro: state.ficheiro,
-            transacoes: state.transacoes.length ? state.transacoes : undefined,
-            relatorioDiario
-          })
+          body: JSON.stringify({ dataReferencia: dataRef, ficheiro: state.ficheiro, transacoes: state.transacoes.length ? state.transacoes : undefined, relatorioDiario })
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         state.dataReferencia = dataRef;
@@ -455,20 +403,17 @@
       } catch (err) {
         showStatus(`Erro ao guardar: ${err.message}`, true);
       } finally {
-        btn.disabled = false;
-        btn.textContent = "Guardar no MongoDB";
+        btn.disabled = false; btn.textContent = "Guardar no MongoDB";
       }
     });
 
-    // Inicializar sidebar ao abrir
     loadSidebar();
   </script>
   <script type="module">
-  import { GestorMedicos } from "./js/medicos.js";
-
-  const gestorMedicos = new GestorMedicos({ onStatus: showStatus });
-  gestorMedicos.init();
-  window.gestorMedicos = gestorMedicos; // útil se quiseres aceder fora do módulo
-</script>
+    import { GestorMedicos } from "./js/medicos.js";
+    const gestorMedicos = new GestorMedicos({ onStatus: showStatus });
+    window.gestorMedicos = gestorMedicos;
+    gestorMedicos.init();
+  </script>
 </body>
 </html>
