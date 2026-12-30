@@ -1,1030 +1,341 @@
 <!DOCTYPE html>
 <html lang="pt">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Painel de Estatísticas de Faturação</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- SheetJS (xlsx) -->
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        slatebrand: {
-                            50: '#f8fafc',
-                            100: '#f1f5f9',
-                            200: '#e2e8f0',
-                            600: '#475569',
-                            700: '#334155',
-                            800: '#1e293b',
-                            900: '#0f172a',
-                        },
-                        tealbrand: {
-                            50: '#f0fdfa',
-                            100: '#ccfbf1',
-                            500: '#14b8a6',
-                            600: '#0d9488',
-                            700: '#0f766e',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        body {
-            background-color: #f8fafc;
-            color: #1e293b;
-        }
-        .drop-zone-active {
-            border-color: #0d9488 !important;
-            background-color: #f0fdfa !important;
-        }
-        /* Custom scrollbar */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #f1f5f9;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 3px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estatísticas de Faturação & Consultas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 </head>
-<body class="min-h-screen flex flex-col">
-
-    <!-- Top Navigation Bar -->
-    <header class="bg-slatebrand-900 text-white shadow-md sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <div class="bg-tealbrand-600 p-2 rounded-lg">
-                    <i class="fa-solid fa-chart-line text-white text-lg"></i>
-                </div>
-                <div>
-                    <h1 class="font-bold text-lg leading-tight">Estatísticas de Faturação</h1>
-                    <p class="text-xs text-slate-300 hidden sm:block">Análise Clínica e Hospitalar (Excel .xls / .xlsx)</p>
-                </div>
-            </div>
-            <div class="flex items-center space-x-2 sm:space-x-3">
-                <button onclick="loadSampleData()" class="bg-tealbrand-600 hover:bg-tealbrand-700 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg transition flex items-center space-x-2 shadow-sm">
-                    <i class="fa-solid fa-database"></i>
-                    <span class="hidden sm:inline">Carregar Dados de Exemplo</span>
-                    <span class="sm:hidden">Exemplo</span>
-                </button>
-                <label for="fileInput" class="bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg transition cursor-pointer flex items-center space-x-2 shadow-sm">
-                    <i class="fa-solid fa-file-excel text-tealbrand-400"></i>
-                    <span class="hidden sm:inline">Carregar Excel</span>
-                    <span class="sm:hidden">Abrir</span>
-                </label>
-                <input type="file" id="fileInput" accept=".xls,.xlsx,.csv" class="hidden" onchange="handleFileSelect(event)">
-            </div>
-        </div>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <div class="max-w-7xl mx-auto px-4 py-8">
+    <!-- Header -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Estatísticas de Faturação & Consultas</h1>
+        <p class="text-sm text-slate-500">Carregue o ficheiro Excel (.xls / .xlsx) para analisar funcionários, VDs/faturas e equidade de consultas por médico.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="btnSaveMongo" disabled
+          class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed transition">
+          Guardar no MongoDB
+        </button>
+        <button id="btnExportCsv" disabled
+          class="px-4 py-2 rounded-lg bg-slate-800 text-white text-sm font-medium hover:bg-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition">
+          Exportar CSV
+        </button>
+      </div>
     </header>
 
-    <!-- Main Content -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- Upload Area -->
+    <section id="dropZone"
+      class="bg-white border-2 border-dashed border-slate-300 rounded-xl p-8 text-center mb-6 cursor-pointer hover:border-blue-500 transition">
+      <input id="fileInput" type="file" accept=".xls,.xlsx" class="hidden" />
+      <p class="text-base font-medium text-slate-700">Arraste o ficheiro Excel para aqui ou <span class="text-blue-600 underline">clique para selecionar</span></p>
+      <p id="fileInfo" class="text-xs text-slate-400 mt-1">Processado localmente no navegador. Apenas o resumo é enviado ao MongoDB ao clicar em "Guardar no MongoDB".</p>
+    </section>
 
-        <!-- Toast / Notification Container -->
-        <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300">
-            <div id="toastContent" class="bg-slatebrand-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center space-x-3 border-l-4 border-tealbrand-500">
-                <i id="toastIcon" class="fa-solid fa-circle-info text-tealbrand-400"></i>
-                <span id="toastMessage" class="text-sm font-medium">Mensagem</span>
-            </div>
+    <!-- Status Toast -->
+    <div id="statusBox" class="hidden mb-6 p-3 rounded-lg text-sm font-medium"></div>
+
+    <!-- KPI Cards -->
+    <section id="kpiSection" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+        <p class="text-xs text-slate-500 uppercase">Total Faturado</p>
+        <p id="kpiTotal" class="text-2xl font-bold text-slate-900 mt-1">0 MT</p>
+      </div>
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+        <p class="text-xs text-slate-500 uppercase">Documentos (VD / Faturas)</p>
+        <p id="kpiDocs" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+        <p class="text-xs text-slate-500 uppercase">Funcionários Ativos</p>
+        <p id="kpiFuncs" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+        <p class="text-xs text-slate-500 uppercase">Consultas (1450/1550/2100/2300)</p>
+        <p id="kpiConsultas" class="text-2xl font-bold text-blue-600 mt-1">0</p>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <div id="contentArea" class="hidden">
+      <div class="flex gap-2 mb-4 border-b border-slate-200">
+        <button data-tab="funcionarios" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-blue-600 text-blue-600">Por Funcionário</button>
+        <button data-tab="medicos" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800">Consultas por Médico</button>
+      </div>
+
+      <!-- Tab: Funcionários -->
+      <div id="tab-funcionarios" class="tab-panel">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+          <div class="lg:col-span-2 bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+            <h2 class="text-sm font-semibold text-slate-700 mb-3">Faturação por Funcionário (MT)</h2>
+            <canvas id="chartFuncs" height="120"></canvas>
+          </div>
+          <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+            <h2 class="text-sm font-semibold text-slate-700 mb-3">VDs vs Faturas</h2>
+            <canvas id="chartDocs" height="200"></canvas>
+          </div>
         </div>
 
-        <!-- Upload / Empty State Section -->
-        <section id="uploadSection" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-10 text-center">
-            <div id="dropZone" class="border-2 border-dashed border-slate-300 rounded-xl p-8 sm:p-12 transition-all cursor-pointer hover:border-tealbrand-500 hover:bg-slate-50" onclick="document.getElementById('fileInput').click()">
-                <div class="mx-auto w-16 h-16 bg-tealbrand-50 text-tealbrand-600 rounded-full flex items-center justify-center mb-4">
-                    <i class="fa-solid fa-cloud-arrow-up text-2xl"></i>
-                </div>
-                <h2 class="text-lg sm:text-xl font-semibold text-slatebrand-800 mb-2">Arraste e solte o ficheiro Excel aqui</h2>
-                <p class="text-sm text-slate-500 max-w-md mx-auto mb-6">
-                    Suporta ficheiros <strong>.xls</strong> e <strong>.xlsx</strong> exportados do sistema hospitalar/clínico. As linhas de cabeçalho de paciente e subtotais/saldos são ignoradas automaticamente.
-                </p>
-                <div class="flex flex-wrap justify-center gap-3">
-                    <button type="button" onclick="event.stopPropagation(); document.getElementById('fileInput').click()" class="bg-slatebrand-800 hover:bg-slatebrand-900 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition shadow-sm">
-                        <i class="fa-solid fa-folder-open mr-2"></i>Selecionar Ficheiro
-                    </button>
-                    <button type="button" onclick="event.stopPropagation(); loadSampleData()" class="bg-tealbrand-600 hover:bg-tealbrand-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition shadow-sm">
-                        <i class="fa-solid fa-flask mr-2"></i>Carregar Dados de Exemplo
-                    </button>
-                </div>
-            </div>
-        </section>
-
-        <!-- Dashboard Content (Hidden until data is loaded) -->
-        <div id="dashboardContent" class="hidden space-y-6">
-
-            <!-- File Info & Filters Bar -->
-            <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                    <div class="flex items-center space-x-2 text-sm text-slate-600">
-                        <i class="fa-solid fa-file-excel text-tealbrand-600 text-lg"></i>
-                        <span>Ficheiro atual: <strong id="fileNameDisplay" class="text-slatebrand-900">-</strong></span>
-                        <span id="ignoredRowsBadge" class="bg-slate-100 text-slate-600 text-xs px-2 py-0.5 rounded-full hidden"></span>
-                    </div>
-                    <div class="flex items-center space-x-2">
-                        <button onclick="resetFilters()" class="text-xs text-slate-500 hover:text-tealbrand-700 font-medium px-2.5 py-1.5 rounded-lg hover:bg-slate-100 transition">
-                            <i class="fa-solid fa-rotate-left mr-1"></i>Limpar Filtros
-                        </button>
-                        <button onclick="exportSummaryToCSV()" class="bg-slatebrand-800 hover:bg-slatebrand-900 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition flex items-center space-x-1.5">
-                            <i class="fa-solid fa-file-csv"></i>
-                            <span>Exportar CSV</span>
-                        </button>
-                        <button onclick="exportSummaryToExcel()" class="bg-tealbrand-600 hover:bg-tealbrand-700 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition flex items-center space-x-1.5">
-                            <i class="fa-solid fa-file-arrow-down"></i>
-                            <span>Exportar Excel</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Dynamic Filters -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                    <div>
-                        <label class="block text-xs font-medium text-slate-500 mb-1">Pesquisa Rápida</label>
-                        <div class="relative">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
-                            <input type="text" id="filterSearch" oninput="applyFilters()" placeholder="Nº doc, médico, func..." class="w-full pl-8 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-tealbrand-500">
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-500 mb-1">Funcionário</label>
-                        <select id="filterFunc" onchange="applyFilters()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-tealbrand-500">
-                            <option value="">Todos os Funcionários</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-500 mb-1">Tipo de Documento</label>
-                        <select id="filterDocType" onchange="applyFilters()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-tealbrand-500">
-                            <option value="">Todos (FACT_ENT & VD)</option>
-                            <option value="FACT_ENT">Faturas (FACT_ENT / Outros)</option>
-                            <option value="VD">Venda a Dinheiro (VD)</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-500 mb-1">Entidade / Seguradora</label>
-                        <select id="filterEntidade" onchange="applyFilters()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-tealbrand-500">
-                            <option value="">Todas as Entidades</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-500 mb-1">Data Específica</label>
-                        <select id="filterDate" onchange="applyFilters()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-tealbrand-500">
-                            <option value="">Todas as Datas</option>
-                        </select>
-                    </div>
-                </div>
-            </section>
-
-            <!-- KPI Cards -->
-            <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <!-- KPI 1: Funcionários -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Funcionários que Faturaram</p>
-                        <h3 id="kpiEmployees" class="text-3xl font-bold text-slatebrand-900 mt-1">0</h3>
-                        <p class="text-xs text-tealbrand-600 mt-1 font-medium"><i class="fa-solid fa-user-check mr-1"></i>Com transações válidas</p>
-                    </div>
-                    <div class="w-12 h-12 rounded-xl bg-tealbrand-50 text-tealbrand-600 flex items-center justify-center text-xl">
-                        <i class="fa-solid fa-users"></i>
-                    </div>
-                </div>
-
-                <!-- KPI 2: Total Documentos -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total de Documentos</p>
-                        <h3 id="kpiDocs" class="text-3xl font-bold text-slatebrand-900 mt-1">0</h3>
-                        <div class="flex items-center space-x-2 mt-1 text-xs font-medium">
-                            <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">Faturas: <strong id="kpiFactCount">0</strong></span>
-                            <span class="bg-tealbrand-50 text-tealbrand-700 px-2 py-0.5 rounded-md">VD: <strong id="kpiVdCount">0</strong></span>
-                        </div>
-                    </div>
-                    <div class="w-12 h-12 rounded-xl bg-slate-100 text-slatebrand-700 flex items-center justify-center text-xl">
-                        <i class="fa-solid fa-file-invoice"></i>
-                    </div>
-                </div>
-
-                <!-- KPI 3: Valor Total Faturado -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Valor Total Faturado</p>
-                        <h3 id="kpiTotal" class="text-2xl sm:text-3xl font-bold text-tealbrand-700 mt-1">0,00 MT</h3>
-                        <p class="text-xs text-slate-500 mt-1">Soma líquida total</p>
-                    </div>
-                    <div class="w-12 h-12 rounded-xl bg-tealbrand-600 text-white flex items-center justify-center text-xl shadow-sm">
-                        <i class="fa-solid fa-sack-dollar"></i>
-                    </div>
-                </div>
-
-                <!-- KPI 4: Mercadoria & IVA -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Mercadoria &amp; IVA</p>
-                        <h3 id="kpiMerc" class="text-xl font-bold text-slatebrand-900 mt-1">0,00 MT</h3>
-                        <p class="text-xs text-slate-600 mt-1">IVA: <strong id="kpiIva" class="text-slatebrand-800">0,00 MT</strong></p>
-                    </div>
-                    <div class="w-12 h-12 rounded-xl bg-slate-100 text-slatebrand-700 flex items-center justify-center text-xl">
-                        <i class="fa-solid fa-percent"></i>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Charts Section -->
-            <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <!-- Chart 1: Valor Total Faturado por Funcionário -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 lg:col-span-2">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-sm font-bold text-slatebrand-800 uppercase tracking-wide">
-                            <i class="fa-solid fa-chart-column text-tealbrand-600 mr-2"></i>Valor Total Faturado por Funcionário (MT)
-                        </h3>
-                    </div>
-                    <div class="relative h-72 w-full">
-                        <canvas id="revenueChart"></canvas>
-                    </div>
-                </div>
-
-                <!-- Chart 2: Distribuição por Tipo de Documento -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-sm font-bold text-slatebrand-800 uppercase tracking-wide">
-                            <i class="fa-solid fa-chart-pie text-tealbrand-600 mr-2"></i>Distribuição (FACT vs VD)
-                        </h3>
-                    </div>
-                    <div class="relative h-72 w-full flex items-center justify-center">
-                        <canvas id="docTypeChart"></canvas>
-                    </div>
-                </div>
-
-                <!-- Chart 3: Quantidade de Documentos por Funcionário -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 lg:col-span-3">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-sm font-bold text-slatebrand-800 uppercase tracking-wide">
-                            <i class="fa-solid fa-layer-group text-tealbrand-600 mr-2"></i>Quantidade de Documentos por Funcionário (Faturas vs VDs)
-                        </h3>
-                    </div>
-                    <div class="relative h-72 w-full">
-                        <canvas id="docsCountChart"></canvas>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Tabs: Summary Table vs Transactions Table -->
-            <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="border-b border-slate-200 px-5 pt-4 flex space-x-6">
-                    <button id="tabSummary" onclick="switchTab('summary')" class="pb-3 text-sm font-semibold border-b-2 border-tealbrand-600 text-tealbrand-700 transition">
-                        <i class="fa-solid fa-users-viewfinder mr-2"></i>Resumo por Funcionário
-                    </button>
-                    <button id="tabTransactions" onclick="switchTab('transactions')" class="pb-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slatebrand-800 transition">
-                        <i class="fa-solid fa-list-ul mr-2"></i>Lista Detalhada de Transações (<span id="txCountBadge">0</span>)
-                    </button>
-                </div>
-
-                <!-- Summary Table Content -->
-                <div id="summaryTabContent" class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
-                                <th class="px-5 py-3.5 font-semibold cursor-pointer hover:bg-slate-100" onclick="sortSummary('func')">
-                                    Funcionário <i class="fa-solid fa-sort ml-1 text-slate-400"></i>
-                                </th>
-                                <th class="px-4 py-3.5 font-semibold text-right cursor-pointer hover:bg-slate-100" onclick="sortSummary('factCount')">
-                                    Nº Faturas <i class="fa-solid fa-sort ml-1 text-slate-400"></i>
-                                </th>
-                                <th class="px-4 py-3.5 font-semibold text-right cursor-pointer hover:bg-slate-100" onclick="sortSummary('vdCount')">
-                                    Nº VDs <i class="fa-solid fa-sort ml-1 text-slate-400"></i>
-                                </th>
-                                <th class="px-4 py-3.5 font-semibold text-right cursor-pointer hover:bg-slate-100" onclick="sortSummary('totalDocs')">
-                                    Total Docs <i class="fa-solid fa-sort ml-1 text-slate-400"></i>
-                                </th>
-                                <th class="px-4 py-3.5 font-semibold text-right cursor-pointer hover:bg-slate-100" onclick="sortSummary('merc')">
-                                    Mercadoria <i class="fa-solid fa-sort ml-1 text-slate-400"></i>
-                                </th>
-                                <th class="px-4 py-3.5 font-semibold text-right cursor-pointer hover:bg-slate-100" onclick="sortSummary('iva')">
-                                    IVA <i class="fa-solid fa-sort ml-1 text-slate-400"></i>
-                                </th>
-                                <th class="px-4 py-3.5 font-semibold text-right cursor-pointer hover:bg-slate-100" onclick="sortSummary('total')">
-                                    Valor Total <i class="fa-solid fa-sort ml-1 text-slate-400"></i>
-                                </th>
-                                <th class="px-5 py-3.5 font-semibold text-right cursor-pointer hover:bg-slate-100" onclick="sortSummary('percent')">
-                                    % do Total <i class="fa-solid fa-sort ml-1 text-slate-400"></i>
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody id="summaryTableBody" class="divide-y divide-slate-100 text-sm">
-                            <!-- Populated via JS -->
-                        </tbody>
-                        <tfoot id="summaryTableFoot" class="bg-slate-50 font-bold text-slatebrand-900 border-t-2 border-slate-200 text-sm">
-                            <!-- Populated via JS -->
-                        </tfoot>
-                    </table>
-                </div>
-
-                <!-- Detailed Transactions Table Content -->
-                <div id="transactionsTabContent" class="hidden overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
-                                <th class="px-4 py-3 font-semibold">Data</th>
-                                <th class="px-4 py-3 font-semibold">T.Doc.</th>
-                                <th class="px-4 py-3 font-semibold">Série / Num.</th>
-                                <th class="px-4 py-3 font-semibold">Func.</th>
-                                <th class="px-4 py-3 font-semibold">Entidade</th>
-                                <th class="px-4 py-3 font-semibold">Médico Resp.</th>
-                                <th class="px-4 py-3 font-semibold text-right">Merc.</th>
-                                <th class="px-4 py-3 font-semibold text-right">Desc.</th>
-                                <th class="px-4 py-3 font-semibold text-right">IVA</th>
-                                <th class="px-4 py-3 font-semibold text-right">Total</th>
-                            </tr>
-                        </thead>
-                        <tbody id="transactionsTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm">
-                            <!-- Populated via JS -->
-                        </tbody>
-                    </table>
-                    <div id="txPaginationInfo" class="px-5 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex justify-between items-center">
-                        <span>Mostrando transações filtradas.</span>
-                    </div>
-                </div>
-            </section>
-
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
+              <tr>
+                <th class="px-4 py-3">Funcionário</th>
+                <th class="px-4 py-3 text-right">Faturas (FACT_ENT)</th>
+                <th class="px-4 py-3 text-right">VDs</th>
+                <th class="px-4 py-3 text-right">Total Docs</th>
+                <th class="px-4 py-3 text-right">IVA (MT)</th>
+                <th class="px-4 py-3 text-right">Total (MT)</th>
+              </tr>
+            </thead>
+            <tbody id="tblFuncs" class="divide-y divide-slate-100"></tbody>
+          </table>
         </div>
-    </main>
+      </div>
 
-    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-xs text-slate-500">
-            Painel de Estatísticas de Faturação &bull; Processamento 100% local no navegador (os seus dados nunca saem do computador).
+      <!-- Tab: Médicos -->
+      <div id="tab-medicos" class="tab-panel hidden">
+        <div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-lg p-3 text-xs mb-4">
+          A contagem automática de consultas considera exatamente <strong>1450 MT</strong> (Particular), <strong>1550 MT</strong> (Seguradora), <strong>2100 MT</strong> e <strong>2300 MT</strong> (Especialistas). A coluna "Outros Docs" agrupa exames, atos clínicos ou valores com desconto/IVA diferente para revisão manual.
         </div>
-    </footer>
 
-    <script>
-        // ==========================================
-        // Estado Global da Aplicação
-        // ==========================================
-        let allTransactions = [];
-        let filteredTransactions = [];
-        let employeeSummary = [];
-        let sortState = { key: 'total', asc: false };
-        let charts = { revenue: null, docType: null, docsCount: null };
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 mb-6">
+          <h2 class="text-sm font-semibold text-slate-700 mb-3">Consultas Estimadas por Médico</h2>
+          <canvas id="chartMedicos" height="110"></canvas>
+        </div>
 
-        // ==========================================
-        // Formatação e Utilitários
-        // ==========================================
-        function formatCurrency(val) {
-            const num = Number(val) || 0;
-            return num.toLocaleString('pt-MZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' MT';
-        }
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
+              <tr>
+                <th class="px-4 py-3">Médico Responsável</th>
+                <th class="px-4 py-3 text-right">1450 (Part.)</th>
+                <th class="px-4 py-3 text-right">1550 (Seg.)</th>
+                <th class="px-4 py-3 text-right">2100 (Esp.)</th>
+                <th class="px-4 py-3 text-right">2300 (Esp.)</th>
+                <th class="px-4 py-3 text-right font-bold text-blue-700">Consultas</th>
+                <th class="px-4 py-3 text-right">Outros Docs</th>
+                <th class="px-4 py-3 text-right">Total Docs</th>
+                <th class="px-4 py-3 text-right">Total (MT)</th>
+              </tr>
+            </thead>
+            <tbody id="tblMedicos" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
 
-        function showToast(message, type = 'info') {
-            const toast = document.getElementById('toast');
-            const msg = document.getElementById('toastMessage');
-            const icon = document.getElementById('toastIcon');
-            const content = document.getElementById('toastContent');
+  <script>
+    const VALORES_CONSULTA = new Set([1450, 1550, 2100, 2300]);
+    let state = { ficheiro: "", dataReferencia: "", transacoes: [], funcs: [], medicos: [] };
+    let charts = {};
 
-            msg.textContent = message;
-            if (type === 'error') {
-                content.className = 'bg-slatebrand-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center space-x-3 border-l-4 border-red-500';
-                icon.className = 'fa-solid fa-circle-exclamation text-red-400';
-            } else if (type === 'success') {
-                content.className = 'bg-slatebrand-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center space-x-3 border-l-4 border-tealbrand-500';
-                icon.className = 'fa-solid fa-circle-check text-tealbrand-400';
-            } else {
-                content.className = 'bg-slatebrand-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center space-x-3 border-l-4 border-sky-500';
-                icon.className = 'fa-solid fa-circle-info text-sky-400';
-            }
+    const fmtMT = (v) => Number(v || 0).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " MT";
 
-            toast.classList.remove('hidden');
-            setTimeout(() => toast.classList.add('hidden'), 4000);
-        }
+    function showStatus(msg, isError = false) {
+      const box = document.getElementById("statusBox");
+      box.textContent = msg;
+      box.className = `mb-6 p-3 rounded-lg text-sm font-medium ${isError ? "bg-red-50 text-red-700 border border-red-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"}`;
+    }
 
-        function parseNumber(val) {
-            if (val === null || val === undefined || val === '') return 0;
-            if (typeof val === 'number') return val;
-            let str = String(val).trim().replace(/\s/g, '');
-            // Lidar com formato europeu (1.234,56) vs US (1,234.56)
-            if (str.includes(',') && str.includes('.')) {
-                if (str.lastIndexOf(',') > str.lastIndexOf('.')) {
-                    str = str.replace(/\./g, '').replace(',', '.');
-                } else {
-                    str = str.replace(/,/g, '');
-                }
-            } else if (str.includes(',')) {
-                str = str.replace(',', '.');
-            }
-            const parsed = parseFloat(str);
-            return isNaN(parsed) ? 0 : parsed;
-        }
-
-        function formatExcelDate(val) {
-            if (!val) return '';
-            if (typeof val === 'number') {
-                // Converter serial do Excel para data
-                const utc_days = Math.floor(val - 25569);
-                const date_info = new Date(utc_days * 86400 * 1000);
-                const d = String(date_info.getUTCDate()).padStart(2, '0');
-                const m = String(date_info.getUTCMonth() + 1).padStart(2, '0');
-                const y = date_info.getUTCFullYear();
-                return `${d}/${m}/${y}`;
-            }
-            if (val instanceof Date) {
-                const d = String(val.getDate()).padStart(2, '0');
-                const m = String(val.getMonth() + 1).padStart(2, '0');
-                const y = val.getFullYear();
-                return `${d}/${m}/${y}`;
-            }
-            return String(val).trim();
-        }
-
-        // ==========================================
-        // Drag and Drop
-        // ==========================================
-        const dropZone = document.getElementById('dropZone');
-        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(evtName => {
-            dropZone.addEventListener(evtName, e => {
-                e.preventDefault();
-                e.stopPropagation();
-            }, false);
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          b.classList.remove("border-blue-600", "text-blue-600");
+          b.classList.add("border-transparent", "text-slate-500");
         });
-        ['dragenter', 'dragover'].forEach(evtName => {
-            dropZone.addEventListener(evtName, () => dropZone.classList.add('drop-zone-active'), false);
+        btn.classList.add("border-blue-600", "text-blue-600");
+        btn.classList.remove("border-transparent", "text-slate-500");
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.remove("hidden");
+      });
+    });
+
+    // Dropzone
+    const dropZone = document.getElementById("dropZone");
+    const fileInput = document.getElementById("fileInput");
+    dropZone.addEventListener("click", () => fileInput.click());
+    dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("border-blue-500", "bg-blue-50"); });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("border-blue-500", "bg-blue-50"));
+    dropZone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropZone.classList.remove("border-blue-500", "bg-blue-50");
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", e => {
+      if (e.target.files.length) handleFile(e.target.files[0]);
+    });
+
+    function handleFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, { type: "array" });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: null });
+
+        const tx = rows.filter(r => r["Data"] && String(r["Data"]).trim() !== "").map(r => ({
+          data: String(r["Data"]).trim(),
+          tDoc: String(r["T.Doc."] || "").trim(),
+          func: String(r["Func."] || "SEM_FUNC").trim(),
+          entidade: String(r["Entidade"] || "").trim(),
+          medico: String(r["Médico Responsável"] || "SEM_MEDICO").trim(),
+          iva: Number(r["IVA"] || 0),
+          total: Number(r["Total"] || 0)
+        }));
+
+        if (!tx.length) {
+          showStatus("Não foram encontradas linhas válidas com a coluna 'Data' neste ficheiro.", true);
+          return;
+        }
+
+        state.ficheiro = file.name;
+        state.dataReferencia = tx[0].data;
+        state.transacoes = tx;
+        processAndRender();
+        document.getElementById("fileInfo").textContent = `Ficheiro carregado: ${file.name} (${tx.length} documentos | Data ref.: ${state.dataReferencia})`;
+        document.getElementById("btnSaveMongo").disabled = false;
+        document.getElementById("btnExportCsv").disabled = false;
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function processAndRender() {
+      const mapFunc = {};
+      const mapMed = {};
+      let totalGeral = 0, totalConsultas = 0, totalVD = 0, totalFact = 0;
+
+      for (const t of state.transacoes) {
+        totalGeral += t.total;
+        if (t.tDoc === "VD") totalVD++; else totalFact++;
+
+        if (!mapFunc[t.func]) mapFunc[t.func] = { func: t.func, fact: 0, vd: 0, docs: 0, iva: 0, total: 0 };
+        const f = mapFunc[t.func];
+        f.docs++; f.iva += t.iva; f.total += t.total;
+        if (t.tDoc === "VD") f.vd++; else f.fact++;
+
+        if (!mapMed[t.medico]) mapMed[t.medico] = { medico: t.medico, c1450: 0, c1550: 0, c2100: 0, c2300: 0, consultas: 0, outros: 0, docs: 0, total: 0 };
+        const m = mapMed[t.medico];
+        const arred = Math.round(t.total);
+        m.docs++; m.total += t.total;
+        if (arred === 1450) m.c1450++;
+        else if (arred === 1550) m.c1550++;
+        else if (arred === 2100) m.c2100++;
+        else if (arred === 2300) m.c2300++;
+
+        if (VALORES_CONSULTA.has(arred)) { m.consultas++; totalConsultas++; }
+        else m.outros++;
+      }
+
+      state.funcs = Object.values(mapFunc).sort((a, b) => b.total - a.total);
+      state.medicos = Object.values(mapMed).sort((a, b) => b.consultas - a.consultas || b.total - a.total);
+
+      document.getElementById("kpiSection").classList.remove("hidden");
+      document.getElementById("contentArea").classList.remove("hidden");
+      document.getElementById("kpiTotal").textContent = fmtMT(totalGeral);
+      document.getElementById("kpiDocs").textContent = `${state.transacoes.length} (${totalVD} VD / ${totalFact} Fact.)`;
+      document.getElementById("kpiFuncs").textContent = state.funcs.length;
+      document.getElementById("kpiConsultas").textContent = totalConsultas;
+
+      document.getElementById("tblFuncs").innerHTML = state.funcs.map(f => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2 font-medium">${f.func}</td>
+          <td class="px-4 py-2 text-right">${f.fact}</td>
+          <td class="px-4 py-2 text-right">${f.vd}</td>
+          <td class="px-4 py-2 text-right font-semibold">${f.docs}</td>
+          <td class="px-4 py-2 text-right">${fmtMT(f.iva)}</td>
+          <td class="px-4 py-2 text-right font-semibold">${fmtMT(f.total)}</td>
+        </tr>`).join("");
+
+      document.getElementById("tblMedicos").innerHTML = state.medicos.map(m => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2 font-medium">${m.medico}</td>
+          <td class="px-4 py-2 text-right">${m.c1450}</td>
+          <td class="px-4 py-2 text-right">${m.c1550}</td>
+          <td class="px-4 py-2 text-right">${m.c2100}</td>
+          <td class="px-4 py-2 text-right">${m.c2300}</td>
+          <td class="px-4 py-2 text-right font-bold text-blue-700">${m.consultas}</td>
+          <td class="px-4 py-2 text-right text-slate-500">${m.outros}</td>
+          <td class="px-4 py-2 text-right">${m.docs}</td>
+          <td class="px-4 py-2 text-right font-semibold">${fmtMT(m.total)}</td>
+        </tr>`).join("");
+
+      renderCharts(totalVD, totalFact);
+    }
+
+    function renderCharts(totalVD, totalFact) {
+      Object.values(charts).forEach(c => c.destroy());
+      charts.funcs = new Chart(document.getElementById("chartFuncs"), {
+        type: "bar",
+        data: {
+          labels: state.funcs.map(f => f.func),
+          datasets: [{ label: "Total (MT)", data: state.funcs.map(f => f.total), backgroundColor: "#2563eb", borderRadius: 6 }]
+        },
+        options: { plugins: { legend: { display: false } } }
+      });
+
+      charts.docs = new Chart(document.getElementById("chartDocs"), {
+        type: "doughnut",
+        data: {
+          labels: ["Faturas (FACT_ENT)", "VDs"],
+          datasets: [{ data: [totalFact, totalVD], backgroundColor: ["#0f172a", "#10b981"] }]
+        }
+      });
+
+      const medTop = state.medicos.filter(m => m.consultas > 0);
+      charts.medicos = new Chart(document.getElementById("chartMedicos"), {
+        type: "bar",
+        data: {
+          labels: medTop.map(m => m.medico),
+          datasets: [{ label: "Consultas (1450/1550/2100/2300)", data: medTop.map(m => m.consultas), backgroundColor: "#0284c7", borderRadius: 6 }]
+        },
+        options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+      });
+    }
+
+    // Save to MongoDB via backend API
+    document.getElementById("btnSaveMongo").addEventListener("click", async () => {
+      const btn = document.getElementById("btnSaveMongo");
+      btn.disabled = true;
+      btn.textContent = "A guardar...";
+      try {
+        const resp = await fetch("/api/estatisticas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            dataReferencia: state.dataReferencia,
+            ficheiro: state.ficheiro,
+            transacoes: state.transacoes
+          })
         });
-        ['dragleave', 'drop'].forEach(evtName => {
-            dropZone.addEventListener(evtName, () => dropZone.classList.remove('drop-zone-active'), false);
-        });
-        dropZone.addEventListener('drop', e => {
-            const files = e.dataTransfer.files;
-            if (files && files.length > 0) {
-                processExcelFile(files[0]);
-            }
-        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const json = await resp.json();
+        showStatus(`Guardado no MongoDB com sucesso! (${json.medicos} médicos registados para ${state.dataReferencia})`);
+      } catch (err) {
+        showStatus(`Erro ao guardar no MongoDB: verifica se o endpoint /api/estatisticas e a variável MONGODB_URI estão configurados. (${err.message})`, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Guardar no MongoDB";
+      }
+    });
 
-        function handleFileSelect(event) {
-            const file = event.target.files[0];
-            if (file) {
-                processExcelFile(file);
-            }
-            event.target.value = '';
-        }
-
-        // ==========================================
-        // Leitura e Limpeza do Ficheiro Excel
-        // ==========================================
-        function processExcelFile(file) {
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, { type: 'array', cellDates: false });
-                    const firstSheetName = workbook.SheetNames[0];
-                    const worksheet = workbook.Sheets[firstSheetName];
-                    // Converter para matriz de linhas
-                    const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
-
-                    parseRows(rows, file.name);
-                } catch (err) {
-                    console.error(err);
-                    showToast('Erro ao ler o ficheiro Excel. Verifique se o formato é válido.', 'error');
-                }
-            };
-            reader.readAsArrayBuffer(file);
-        }
-
-        function normalizeKey(str) {
-            return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
-        }
-
-        function parseRows(rows, fileName) {
-            if (!rows || rows.length === 0) {
-                showToast('O ficheiro está vazio.', 'error');
-                return;
-            }
-
-            // Procurar a linha de cabeçalho
-            let headerRowIdx = -1;
-            let colMap = {};
-
-            for (let i = 0; i < Math.min(rows.length, 30); i++) {
-                const row = rows[i].map(normalizeKey);
-                if (row.includes('data') && (row.includes('func') || row.includes('funcionario') || row.includes('tdoc'))) {
-                    headerRowIdx = i;
-                    rows[i].forEach((cell, idx) => {
-                        const k = normalizeKey(cell);
-                        if (k === 'data') colMap.data = idx;
-                        else if (k === 'tdoc' || k === 'tipodoc') colMap.tdoc = idx;
-                        else if (k === 'serie') colMap.serie = idx;
-                        else if (k === 'nnum' || k === 'num') colMap.nnum = idx;
-                        else if (k === 'vnum') colMap.vnum = idx;
-                        else if (k === 'func' || k === 'funcionario') colMap.func = idx;
-                        else if (k === 'entidade') colMap.entidade = idx;
-                        else if (k.includes('medico')) colMap.medico = idx;
-                        else if (k.includes('merc')) colMap.merc = idx;
-                        else if (k.includes('desc') || k.includes('acerto')) colMap.desc = idx;
-                        else if (k === 'iva') colMap.iva = idx;
-                        else if (k === 'total') colMap.total = idx;
-                    });
-                    break;
-                }
-            }
-
-            if (headerRowIdx === -1) {
-                showToast('Cabeçalhos esperados não encontrados (Data, T.Doc., Func., Total...).', 'error');
-                return;
-            }
-
-            const validTransactions = [];
-            let ignoredCount = 0;
-
-            for (let i = headerRowIdx + 1; i < rows.length; i++) {
-                const row = rows[i];
-                const rawData = row[colMap.data];
-                const rawFunc = String(row[colMap.func] || '').trim();
-                const rawTDoc = String(row[colMap.tdoc] || '').trim();
-
-                // Ignorar linhas de saldo, totais ou vazias
-                const rowText = row.join(' ').toLowerCase();
-                if (!rawData || !rawFunc || rowText.includes('saldo') || rowText.includes('total geral')) {
-                    if (rowText.trim() !== '') ignoredCount++;
-                    continue;
-                }
-
-                const formattedDate = formatExcelDate(rawData);
-                if (!formattedDate) {
-                    ignoredCount++;
-                    continue;
-                }
-
-                validTransactions.push({
-                    data: formattedDate,
-                    tdoc: rawTDoc || 'OUTRO',
-                    serie: String(row[colMap.serie] || '').trim(),
-                    nnum: String(row[colMap.nnum] || '').trim(),
-                    vnum: String(row[colMap.vnum] || '').trim(),
-                    func: rawFunc,
-                    entidade: String(row[colMap.entidade] || 'Particular').trim() || 'Particular',
-                    medico: String(row[colMap.medico] || '-').trim() || '-',
-                    merc: parseNumber(row[colMap.merc]),
-                    desc: parseNumber(row[colMap.desc]),
-                    iva: parseNumber(row[colMap.iva]),
-                    total: parseNumber(row[colMap.total])
-                });
-            }
-
-            if (validTransactions.length === 0) {
-                showToast('Nenhuma transação válida encontrada com Data e Func. preenchidos.', 'error');
-                return;
-            }
-
-            allTransactions = validTransactions;
-            document.getElementById('fileNameDisplay').textContent = fileName;
-            const ignoredBadge = document.getElementById('ignoredRowsBadge');
-            ignoredBadge.textContent = `${ignoredCount} linhas ignoradas (cabeçalhos/saldos)`;
-            ignoredBadge.classList.remove('hidden');
-
-            populateFilterOptions();
-            document.getElementById('uploadSection').classList.add('hidden');
-            document.getElementById('dashboardContent').classList.remove('hidden');
-            applyFilters();
-            showToast(`Carregadas ${validTransactions.length} transações válidas!`, 'success');
-        }
-
-        // ==========================================
-        // Dados de Exemplo Realistas
-        // ==========================================
-        function loadSampleData() {
-            const sampleRows = [
-                ['Paciente: João Carlos Mendes (Processo 10293)', '', '', '', '', '', '', '', '', '', '', ''],
-                ['Data', 'T.Doc.', 'Série', 'N/Num.', 'V/Num.', 'Func.', 'Entidade', 'Médico Responsável', 'Merc.', 'Desc./Acerto', 'IVA', 'Total'],
-                ['10/12/2026', 'FACT_ENT', '2026', '1045', '', 'Ana Silva', 'EMOSE Seguros', 'Dr. Marcos Vieira', 4500, 0, 720, 5220],
-                ['10/12/2026', 'VD', '2026', '512', '', 'Ana Silva', 'Particular', 'Dra. Sofia Lima', 1500, 0, 240, 1740],
-                ['Paciente: Maria Fernanda Costa (Processo 10294)', '', '', '', '', '', '', '', '', '', '', ''],
-                ['10/12/2026', 'FACT_ENT', '2026', '1046', '', 'Carlos Matos', 'Fidelidade', 'Dr. Rui Neves', 8200, 200, 1280, 9280],
-                ['11/12/2026', 'VD', '2026', '513', '', 'Beatriz João', 'Particular', 'Dra. Sofia Lima', 2200, 0, 352, 2552],
-                ['11/12/2026', 'FACT_ENT', '2026', '1047', '', 'Beatriz João', 'Moçambique Seguros', 'Dr. Pedro Alves', 6000, 0, 960, 6960],
-                ['11/12/2026', 'VD', '2026', '514', '', 'Carlos Matos', 'Particular', 'Dr. Marcos Vieira', 1800, 0, 288, 2088],
-                ['12/12/2026', 'FACT_ENT', '2026', '1048', '', 'Daniela Sousa', 'EMOSE Seguros', 'Dr. Rui Neves', 12000, 500, 1840, 13340],
-                ['12/12/2026', 'VD', '2026', '515', '', 'Ana Silva', 'Particular', 'Dr. Pedro Alves', 950, 0, 152, 1102],
-                ['12/12/2026', 'FACT_ENT', '2026', '1049', '', 'Eduardo Cossa', 'Hollard', 'Dra. Carla Dias', 5400, 0, 864, 6264],
-                ['12/12/2026', 'VD', '2026', '516', '', 'Eduardo Cossa', 'Particular', 'Dra. Carla Dias', 1250, 0, 200, 1450],
-                ['13/12/2026', 'FACT_ENT', '2026', '1050', '', 'Ana Silva', 'Fidelidade', 'Dr. Marcos Vieira', 3800, 0, 608, 4408],
-                ['13/12/2026', 'VD', '2026', '517', '', 'Daniela Sousa', 'Particular', 'Dra. Sofia Lima', 3100, 100, 480, 3480],
-                ['Saldo Anterior', '', '', '', '', '', '', '', 0, 0, 0, 0],
-                ['Total Geral', '', '', '', '', '', '', '', 50700, 800, 7984, 57884]
-            ];
-            parseRows(sampleRows, 'dados_exemplo_hospitalar.xlsx');
-        }
-
-        // ==========================================
-        // Filtros Dinâmicos
-        // ==========================================
-        function populateFilterOptions() {
-            const funcs = [...new Set(allTransactions.map(t => t.func))].sort();
-            const entidades = [...new Set(allTransactions.map(t => t.entidade))].sort();
-            const dates = [...new Set(allTransactions.map(t => t.data))].sort();
-
-            const fillSelect = (id, items, defaultLabel) => {
-                const el = document.getElementById(id);
-                el.innerHTML = `<option value="">${defaultLabel}</option>` +
-                    items.map(i => `<option value="${i}">${i}</option>`).join('');
-            };
-
-            fillSelect('filterFunc', funcs, 'Todos os Funcionários');
-            fillSelect('filterEntidade', entidades, 'Todas as Entidades');
-            fillSelect('filterDate', dates, 'Todas as Datas');
-        }
-
-        function resetFilters() {
-            document.getElementById('filterSearch').value = '';
-            document.getElementById('filterFunc').value = '';
-            document.getElementById('filterDocType').value = '';
-            document.getElementById('filterEntidade').value = '';
-            document.getElementById('filterDate').value = '';
-            applyFilters();
-        }
-
-        function applyFilters() {
-            const search = document.getElementById('filterSearch').value.toLowerCase().trim();
-            const func = document.getElementById('filterFunc').value;
-            const docType = document.getElementById('filterDocType').value;
-            const entidade = document.getElementById('filterEntidade').value;
-            const date = document.getElementById('filterDate').value;
-
-            filteredTransactions = allTransactions.filter(t => {
-                if (func && t.func !== func) return false;
-                if (entidade && t.entidade !== entidade) return false;
-                if (date && t.data !== date) return false;
-                if (docType === 'VD' && t.tdoc.toUpperCase() !== 'VD') return false;
-                if (docType === 'FACT_ENT' && t.tdoc.toUpperCase() === 'VD') return false;
-                if (search) {
-                    const text = `${t.data} ${t.tdoc} ${t.nnum} ${t.func} ${t.entidade} ${t.medico}`.toLowerCase();
-                    if (!text.includes(search)) return false;
-                }
-                return true;
-            });
-
-            computeSummary();
-            updateKPIs();
-            renderSummaryTable();
-            renderTransactionsTable();
-            renderCharts();
-        }
-
-        // ==========================================
-        // Cálculos e KPIs
-        // ==========================================
-        function computeSummary() {
-            const map = {};
-            let grandTotal = 0;
-
-            filteredTransactions.forEach(t => {
-                grandTotal += t.total;
-                if (!map[t.func]) {
-                    map[t.func] = {
-                        func: t.func,
-                        factCount: 0,
-                        vdCount: 0,
-                        totalDocs: 0,
-                        merc: 0,
-                        iva: 0,
-                        total: 0
-                    };
-                }
-                const entry = map[t.func];
-                const isVD = t.tdoc.toUpperCase() === 'VD';
-                if (isVD) entry.vdCount++;
-                else entry.factCount++;
-
-                entry.totalDocs++;
-                entry.merc += t.merc;
-                entry.iva += t.iva;
-                entry.total += t.total;
-            });
-
-            employeeSummary = Object.values(map).map(item => ({
-                ...item,
-                percent: grandTotal > 0 ? (item.total / grandTotal) * 100 : 0
-            }));
-
-            sortSummaryArray();
-        }
-
-        function updateKPIs() {
-            const totalEmployees = employeeSummary.length;
-            const totalDocs = filteredTransactions.length;
-            const vdCount = filteredTransactions.filter(t => t.tdoc.toUpperCase() === 'VD').length;
-            const factCount = totalDocs - vdCount;
-            const totalVal = filteredTransactions.reduce((acc, t) => acc + t.total, 0);
-            const totalMerc = filteredTransactions.reduce((acc, t) => acc + t.merc, 0);
-            const totalIva = filteredTransactions.reduce((acc, t) => acc + t.iva, 0);
-
-            document.getElementById('kpiEmployees').textContent = totalEmployees;
-            document.getElementById('kpiDocs').textContent = totalDocs;
-            document.getElementById('kpiFactCount').textContent = factCount;
-            document.getElementById('kpiVdCount').textContent = vdCount;
-            document.getElementById('kpiTotal').textContent = formatCurrency(totalVal);
-            document.getElementById('kpiMerc').textContent = formatCurrency(totalMerc);
-            document.getElementById('kpiIva').textContent = formatCurrency(totalIva);
-            document.getElementById('txCountBadge').textContent = totalDocs;
-        }
-
-        // ==========================================
-        // Tabela de Resumo (Ordenável)
-        // ==========================================
-        function sortSummary(key) {
-            if (sortState.key === key) {
-                sortState.asc = !sortState.asc;
-            } else {
-                sortState.key = key;
-                sortState.asc = key === 'func';
-            }
-            sortSummaryArray();
-            renderSummaryTable();
-        }
-
-        function sortSummaryArray() {
-            const { key, asc } = sortState;
-            employeeSummary.sort((a, b) => {
-                if (typeof a[key] === 'string') {
-                    return asc ? a[key].localeCompare(b[key]) : b[key].localeCompare(a[key]);
-                }
-                return asc ? a[key] - b[key] : b[key] - a[key];
-            });
-        }
-
-        function renderSummaryTable() {
-            const tbody = document.getElementById('summaryTableBody');
-            const tfoot = document.getElementById('summaryTableFoot');
-
-            if (employeeSummary.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-400">Nenhum dado corresponde aos filtros selecionados.</td></tr>`;
-                tfoot.innerHTML = '';
-                return;
-            }
-
-            tbody.innerHTML = employeeSummary.map(row => `
-                <tr class="hover:bg-tealbrand-50/40 transition">
-                    <td class="px-5 py-3.5 font-semibold text-slatebrand-800">${row.func}</td>
-                    <td class="px-4 py-3.5 text-right text-slate-600">${row.factCount}</td>
-                    <td class="px-4 py-3.5 text-right text-slate-600">${row.vdCount}</td>
-                    <td class="px-4 py-3.5 text-right font-semibold text-slatebrand-800">${row.totalDocs}</td>
-                    <td class="px-4 py-3.5 text-right text-slate-600">${formatCurrency(row.merc)}</td>
-                    <td class="px-4 py-3.5 text-right text-slate-600">${formatCurrency(row.iva)}</td>
-                    <td class="px-4 py-3.5 text-right font-bold text-tealbrand-700">${formatCurrency(row.total)}</td>
-                    <td class="px-5 py-3.5 text-right">
-                        <div class="flex items-center justify-end space-x-2">
-                            <div class="w-16 bg-slate-200 rounded-full h-1.5 hidden sm:block">
-                                <div class="bg-tealbrand-600 h-1.5 rounded-full" style="width: ${Math.min(100, row.percent)}%"></div>
-                            </div>
-                            <span class="text-xs font-medium text-slate-700 w-12 text-right">${row.percent.toFixed(1)}%</span>
-                        </div>
-                    </td>
-                </tr>
-            `).join('');
-
-            const sums = employeeSummary.reduce((acc, r) => ({
-                factCount: acc.factCount + r.factCount,
-                vdCount: acc.vdCount + r.vdCount,
-                totalDocs: acc.totalDocs + r.totalDocs,
-                merc: acc.merc + r.merc,
-                iva: acc.iva + r.iva,
-                total: acc.total + r.total
-            }), { factCount: 0, vdCount: 0, totalDocs: 0, merc: 0, iva: 0, total: 0 });
-
-            tfoot.innerHTML = `
-                <tr>
-                    <td class="px-5 py-3.5">TOTAL (${employeeSummary.length} Func.)</td>
-                    <td class="px-4 py-3.5 text-right">${sums.factCount}</td>
-                    <td class="px-4 py-3.5 text-right">${sums.vdCount}</td>
-                    <td class="px-4 py-3.5 text-right">${sums.totalDocs}</td>
-                    <td class="px-4 py-3.5 text-right">${formatCurrency(sums.merc)}</td>
-                    <td class="px-4 py-3.5 text-right">${formatCurrency(sums.iva)}</td>
-                    <td class="px-4 py-3.5 text-right text-tealbrand-700">${formatCurrency(sums.total)}</td>
-                    <td class="px-5 py-3.5 text-right">100.0%</td>
-                </tr>
-            `;
-        }
-
-        // ==========================================
-        // Tabela Detalhada de Transações
-        // ==========================================
-        function renderTransactionsTable() {
-            const tbody = document.getElementById('transactionsTableBody');
-            if (filteredTransactions.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="10" class="text-center py-8 text-slate-400">Nenhuma transação encontrada.</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = filteredTransactions.slice(0, 500).map(t => {
-                const isVD = t.tdoc.toUpperCase() === 'VD';
-                const badgeClass = isVD
-                    ? 'bg-tealbrand-50 text-tealbrand-700 border border-tealbrand-200'
-                    : 'bg-slate-100 text-slatebrand-700 border border-slate-200';
-                return `
-                    <tr class="hover:bg-slate-50">
-                        <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">${t.data}</td>
-                        <td class="px-4 py-2.5"><span class="text-xs font-semibold px-2 py-0.5 rounded-md ${badgeClass}">${t.tdoc}</span></td>
-                        <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">${t.serie ? t.serie + '/' : ''}${t.nnum}</td>
-                        <td class="px-4 py-2.5 font-medium text-slatebrand-800">${t.func}</td>
-                        <td class="px-4 py-2.5 text-slate-600">${t.entidade}</td>
-                        <td class="px-4 py-2.5 text-slate-600">${t.medico}</td>
-                        <td class="px-4 py-2.5 text-right text-slate-600">${formatCurrency(t.merc)}</td>
-                        <td class="px-4 py-2.5 text-right text-slate-500">${formatCurrency(t.desc)}</td>
-                        <td class="px-4 py-2.5 text-right text-slate-600">${formatCurrency(t.iva)}</td>
-                        <td class="px-4 py-2.5 text-right font-semibold text-slatebrand-900">${formatCurrency(t.total)}</td>
-                    </tr>
-                `;
-            }).join('');
-
-            const info = document.getElementById('txPaginationInfo');
-            if (filteredTransactions.length > 500) {
-                info.textContent = `A mostrar as primeiras 500 de ${filteredTransactions.length} transações filtradas (todas incluídas nos cálculos e exportação).`;
-            } else {
-                info.textContent = `A mostrar todas as ${filteredTransactions.length} transações filtradas.`;
-            }
-        }
-
-        function switchTab(tab) {
-            const tabSummary = document.getElementById('tabSummary');
-            const tabTx = document.getElementById('tabTransactions');
-            const contentSummary = document.getElementById('summaryTabContent');
-            const contentTx = document.getElementById('transactionsTabContent');
-
-            if (tab === 'summary') {
-                tabSummary.className = 'pb-3 text-sm font-semibold border-b-2 border-tealbrand-600 text-tealbrand-700 transition';
-                tabTx.className = 'pb-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slatebrand-800 transition';
-                contentSummary.classList.remove('hidden');
-                contentTx.classList.add('hidden');
-            } else {
-                tabTx.className = 'pb-3 text-sm font-semibold border-b-2 border-tealbrand-600 text-tealbrand-700 transition';
-                tabSummary.className = 'pb-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slatebrand-800 transition';
-                contentTx.classList.remove('hidden');
-                contentSummary.classList.add('hidden');
-            }
-        }
-
-        // ==========================================
-        // Gráficos Interativos (Chart.js)
-        // ==========================================
-        function renderCharts() {
-            const labels = employeeSummary.map(e => e.func);
-            const totals = employeeSummary.map(e => e.total);
-            const factCounts = employeeSummary.map(e => e.factCount);
-            const vdCounts = employeeSummary.map(e => e.vdCount);
-
-            const totalFactAll = factCounts.reduce((a, b) => a + b, 0);
-            const totalVdAll = vdCounts.reduce((a, b) => a + b, 0);
-
-            // Destruir gráficos anteriores
-            if (charts.revenue) charts.revenue.destroy();
-            if (charts.docType) charts.docType.destroy();
-            if (charts.docsCount) charts.docsCount.destroy();
-
-            // 1. Gráfico de Valor Faturado
-            const ctxRev = document.getElementById('revenueChart').getContext('2d');
-            charts.revenue = new Chart(ctxRev, {
-                type: 'bar',
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: 'Total Faturado (MT)',
-                        data: totals,
-                        backgroundColor: '#0d9488',
-                        borderRadius: 6,
-                        hoverBackgroundColor: '#0f766e'
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            callbacks: {
-                                label: ctx => formatCurrency(ctx.parsed.y)
-                            }
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            ticks: {
-                                callback: v => v.toLocaleString('pt-MZ')
-                            }
-                        }
-                    }
-                }
-            });
-
-            // 2. Gráfico Doughnut (FACT_ENT vs VD)
-            const ctxType = document.getElementById('docTypeChart').getContext('2d');
-            charts.docType = new Chart(ctxType, {
-                type: 'doughnut',
-                data: {
-                    labels: ['Faturas (FACT_ENT / Outros)', 'Venda a Dinheiro (VD)'],
-                    datasets: [{
-                        data: [totalFactAll, totalVdAll],
-                        backgroundColor: ['#334155', '#14b8a6'],
-                        borderWidth: 2,
-                        borderColor: '#ffffff'
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    cutout: '65%',
-                    plugins: {
-                        legend: { position: 'bottom' }
-                    }
-                }
-            });
-
-            // 3. Gráfico Barras Empilhadas (Docs por Funcionário)
-            const ctxDocs = document.getElementById('docsCountChart').getContext('2d');
-            charts.docsCount = new Chart(ctxDocs, {
-                type: 'bar',
-                data: {
-                    labels: labels,
-                    datasets: [
-                        {
-                            label: 'Faturas (FACT_ENT)',
-                            data: factCounts,
-                            backgroundColor: '#334155',
-                            borderRadius: 4
-                        },
-                        {
-                            label: 'VD',
-                            data: vdCounts,
-                            backgroundColor: '#14b8a6',
-                            borderRadius: 4
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    scales: {
-                        x: { stacked: true },
-                        y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
-                    }
-                }
-            });
-        }
-
-        // ==========================================
-        // Exportação (CSV & Excel)
-        // ==========================================
-        function getExportData() {
-            return employeeSummary.map(r => ({
-                'Funcionário': r.func,
-                'Nº Faturas': r.factCount,
-                'Nº VDs': r.vdCount,
-                'Total Documentos': r.totalDocs,
-                'Mercadoria (MT)': Number(r.merc.toFixed(2)),
-                'IVA (MT)': Number(r.iva.toFixed(2)),
-                'Valor Total Faturado (MT)': Number(r.total.toFixed(2)),
-                '% do Total': Number(r.percent.toFixed(2))
-            }));
-        }
-
-        function exportSummaryToCSV() {
-            if (employeeSummary.length === 0) return;
-            const ws = XLSX.utils.json_to_sheet(getExportData());
-            const csv = XLSX.utils.sheet_to_csv(ws, { FS: ';' });
-            const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'resumo_faturacao_funcionarios.csv';
-            a.click();
-            URL.revokeObjectURL(url);
-            showToast('Resumo exportado para CSV com sucesso!', 'success');
-        }
-
-        function exportSummaryToExcel() {
-            if (employeeSummary.length === 0) return;
-            const wb = XLSX.utils.book_new();
-            const ws = XLSX.utils.json_to_sheet(getExportData());
-            XLSX.utils.book_append_sheet(wb, ws, 'Resumo Funcionários');
-            XLSX.writeFile(wb, 'resumo_faturacao_funcionarios.xlsx');
-            showToast('Resumo exportado para Excel com sucesso!', 'success');
-        }
-    </script>
+    // Export CSV (Consultas por Médico)
+    document.getElementById("btnExportCsv").addEventListener("click", () => {
+      const header = ["Medico", "1450_Part", "1550_Seg", "2100_Esp", "2300_Esp", "Consultas_Estimadas", "Outros_Docs", "Total_Docs", "Total_MT"];
+      const lines = state.medicos.map(m => [
+        `"${m.medico}"`, m.c1450, m.c1550, m.c2100, m.c2300, m.consultas, m.outros, m.docs, m.total.toFixed(2)
+      ].join(","));
+      const blob = new Blob([[header.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `consultas_medicos_${state.dataReferencia.replaceAll("/", "-")}.csv`;
+      a.click();
+    });
+  </script>
 </body>
 </html>
