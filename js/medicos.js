@@ -1,20 +1,73 @@
 const API_MEDICOS = "/api/medicos";
 
 export function extrairMedicosDoWorkbook(workbook) {
-  const sheetName = workbook.SheetNames[0];
-  const ws = workbook.Sheets[sheetName];
-  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
   const mapa = new Map();
 
-  for (const row of rows) {
-    const nome = String(row[1] ?? "").trim();
-    const esp = String(row[2] ?? "").trim();
+  const adicionar = (nomeRaw, espRaw) => {
+    const nome = String(nomeRaw ?? "").replace(/\s+/g, " ").trim();
+    const esp = String(espRaw ?? "").replace(/\s+/g, " ").trim();
 
-    if (!nome || !esp) continue;
-    if (nome.toLowerCase() === "nome de medico" || esp.toLowerCase() === "especialidade") continue;
-    if (/^\d[\d\s/]+$/.test(esp)) continue;
+    if (!nome || !esp) return;
+    const nomeLow = nome.toLowerCase();
+    const espLow = esp.toLowerCase();
 
-    mapa.set(nome.toLowerCase(), { nome, especialidade: esp });
+    if (
+      nomeLow === "nome de medico" ||
+      nomeLow === "nome" ||
+      nomeLow === "medico" ||
+      espLow === "especialidade" ||
+      espLow === "agenda de doctoures"
+    ) {
+      return;
+    }
+    if (/^[\d\s/+-]+$/.test(esp)) return; // ignora telefones/números soltos
+    if (/^[\d\s/+-]+$/.test(nome)) return;
+
+    const chave = nomeLow;
+    if (!mapa.has(chave)) {
+      mapa.set(chave, { nome, especialidade: esp });
+    }
+  };
+
+  for (const sheetName of workbook.SheetNames || []) {
+    const ws = workbook.Sheets[sheetName];
+    if (!ws) continue;
+
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+    if (!rows.length) continue;
+
+    // 1) Tenta detetar cabeçalho explícito (ex.: "Nome" / "Especialidade")
+    let headerIdx = -1;
+    let colNome = -1;
+    let colEsp = -1;
+
+    for (let i = 0; i < Math.min(rows.length, 10); i++) {
+      const cells = rows[i].map((c) => String(c ?? "").trim().toLowerCase());
+      const idxNome = cells.findIndex((c) => c.includes("nome de medico") || c === "nome" || c === "médico");
+      const idxEsp = cells.findIndex((c) => c.includes("especialidade"));
+      if (idxNome !== -1 && idxEsp !== -1) {
+        headerIdx = i;
+        colNome = idxNome;
+        colEsp = idxEsp;
+        break;
+      }
+    }
+
+    if (headerIdx !== -1) {
+      let ultimaEsp = "";
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        const espAtual = String(r[colEsp] ?? "").trim();
+        if (espAtual && !/^[\d\s/+-]+$/.test(espAtual)) ultimaEsp = espAtual;
+        adicionar(r[colNome], espAtual || ultimaEsp);
+      }
+      continue;
+    }
+
+    // 2) Fallback para o layout da Sheet1 (col B = nome, col C = especialidade)
+    for (const row of rows) {
+      adicionar(row[1], row[2]);
+    }
   }
 
   return Array.from(mapa.values());
