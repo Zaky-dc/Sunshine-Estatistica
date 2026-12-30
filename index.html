@@ -157,11 +157,11 @@
         </table>
       </div>
 
-      <!-- Consulta rápida fora do relatório: agrupado por Nº VD / Fatura em ordem crescente -->
+      <!-- Consulta rápida fora do relatório: apenas consultas 1450/1550/2100/2300 agrupadas por Nº VD / Fatura -->
       <div class="no-print bg-white rounded-xl p-4 shadow-sm border border-slate-200">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h3 class="text-sm font-bold text-slate-800">Pesquisa Rápida — Agrupado por Nº VD / Fatura (Crescente)</h3>
+            <h3 class="text-sm font-bold text-slate-800">Pesquisa Rápida — Consultas (1450 / 1550 / 2100 / 2300 MT) por Nº Doc. (Crescente)</h3>
             <p class="text-xs text-slate-500">Ferramenta interna de conferência; não entra na impressão PDF nem no Word.</p>
           </div>
           <input id="pesquisaDocNum" type="text" placeholder="Pesquisar Nº VD / Fatura ou médico..."
@@ -179,7 +179,7 @@
               </tr>
             </thead>
             <tbody id="tblDocsAgrupados" class="divide-y divide-slate-100">
-              <tr><td colspan="5" class="px-3 py-3 text-center text-slate-400">Carregue um ficheiro Excel para pesquisar documentos.</td></tr>
+              <tr><td colspan="5" class="px-3 py-3 text-center text-slate-400">Carregue um ficheiro Excel para pesquisar consultas.</td></tr>
             </tbody>
           </table>
         </div>
@@ -524,15 +524,19 @@
           else if (arred === 1550) m.c1550++;
           else if (arred === 2100) m.c2100++;
           else if (arred === 2300) m.c2300++;
-          if (VALORES_CONSULTA.has(arred)) { m.consultas++; totalConsultas++; }
-          else m.outros++;
+          if (VALORES_CONSULTA.has(arred)) {
+            m.consultas++;
+            totalConsultas++;
 
-          const chaveDoc = `${t.tDoc || "DOC"}|${t.nNum || "S/N"}|${t.medico}`;
-          if (!mapDocs[chaveDoc]) {
-            mapDocs[chaveDoc] = { nNum: t.nNum || "-", tDoc: t.tDoc || "-", medico: t.medico, qtd: 0, total: 0 };
+            const chaveDoc = `${t.tDoc || "DOC"}|${t.nNum || "S/N"}|${t.medico}`;
+            if (!mapDocs[chaveDoc]) {
+              mapDocs[chaveDoc] = { nNum: t.nNum || "-", tDoc: t.tDoc || "-", medico: t.medico, qtd: 0, total: 0 };
+            }
+            mapDocs[chaveDoc].qtd++;
+            mapDocs[chaveDoc].total += t.total;
+          } else {
+            m.outros++;
           }
-          mapDocs[chaveDoc].qtd++;
-          mapDocs[chaveDoc].total += t.total;
         }
 
         state.docsAgrupados = Object.values(mapDocs).sort((a, b) => {
@@ -592,7 +596,7 @@
       const termo = (document.getElementById("pesquisaDocNum").value || "").toLowerCase().trim();
       const tbody = document.getElementById("tblDocsAgrupados");
       if (!state.docsAgrupados.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="px-3 py-3 text-center text-slate-400">Sem documentos carregados nesta sessão.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="px-3 py-3 text-center text-slate-400">Sem consultas (1450/1550/2100/2300) carregadas nesta sessão.</td></tr>`;
         return;
       }
       const filtrados = termo
@@ -612,7 +616,7 @@
             <td class="px-3 py-1.5 text-right">${d.qtd}</td>
             <td class="px-3 py-1.5 text-right font-medium">${fmtMT(d.total)}</td>
           </tr>`).join("")
-        : `<tr><td colspan="5" class="px-3 py-3 text-center text-slate-400">Nenhum documento encontrado para "${termo}".</td></tr>`;
+        : `<tr><td colspan="5" class="px-3 py-3 text-center text-slate-400">Nenhuma consulta encontrada para "${termo}".</td></tr>`;
     }
 
     function renderAll() {
