@@ -52,6 +52,32 @@ export default async function handler(req, res) {
         const mapFunc = {};
         const mapMed = {};
         let totalGeral = 0, totalConsultas = 0, totalVD = 0, totalFact = 0;
+        const mapDocs = {};
+        for (const tx of transacoes) {
+          const tDoc = (tx.tDoc || "").trim();
+          const nNum = tx.nNum != null ? String(tx.nNum).trim() : "";
+          const medico = (tx.medico || "SEM_MEDICO").trim();
+          const total = Number(tx.total || 0);
+          const arred = Math.round(total);
+
+          if (VALORES_CONSULTA.has(arred)) {
+            const chaveDoc = `${tDoc || "DOC"}|${nNum || "S/N"}|${medico}`;
+            if (!mapDocs[chaveDoc]) {
+              mapDocs[chaveDoc] = { nNum: nNum || "-", tDoc: tDoc || "-", medico, qtd: 0, total: 0 };
+            }
+            mapDocs[chaveDoc].qtd += 1;
+            mapDocs[chaveDoc].total += total;
+          }
+        }
+
+        const docsAgrupados = Object.values(mapDocs).sort((a, b) => {
+          const na = Number(a.nNum);
+          const nb = Number(b.nNum);
+          if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+          return String(a.nNum).localeCompare(String(b.nNum), "pt", { numeric: true });
+        });
+
+        updateFields.docsAgrupados = docsAgrupados;
 
         for (const tx of transacoes) {
           const func = (tx.func || "SEM_FUNC").trim();
