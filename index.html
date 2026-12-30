@@ -8,8 +8,10 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
+    .print-only { display: none; }
     @media print {
       .no-print { display: none !important; }
+      .print-only { display: block !important; }
       body { background: #fff !important; color: #000 !important; }
       main { padding: 0 !important; max-width: 100% !important; }
       .print-block { display: block !important; }
@@ -47,6 +49,10 @@
           class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 transition">
           Guardar no MongoDB
         </button>
+        <button id="btnExportWord" type="button"
+          class="px-4 py-2 rounded-lg bg-blue-700 text-white text-sm font-medium hover:bg-blue-800 transition">
+          Exportar Word (.doc)
+        </button>
         <button id="btnPrint" type="button"
           class="px-4 py-2 rounded-lg bg-slate-800 text-white text-sm font-medium hover:bg-slate-900 transition">
           Imprimir / PDF
@@ -58,7 +64,7 @@
       class="no-print bg-white border-2 border-dashed border-slate-300 rounded-xl p-5 text-center mb-6 cursor-pointer hover:border-blue-500 transition">
       <input id="fileInput" type="file" accept=".xls,.xlsx" class="hidden" />
       <p class="text-sm font-medium text-slate-700">Arraste o Excel de faturação (.xls / .xlsx) ou <span class="text-blue-600 underline">clique para selecionar</span></p>
-      <p id="fileInfo" class="text-xs text-slate-400 mt-1">Os dados ficam prontos para rever, completar com o formulário diário e guardar no MongoDB.</p>
+      <p id="fileInfo" class="text-xs text-slate-400 mt-1">Os dados ficam prontos para rever, filtrar prestadores, completar o formulário e guardar.</p>
     </section>
 
     <div id="statusBox" class="no-print hidden mb-5 p-3 rounded-lg text-sm font-medium"></div>
@@ -88,6 +94,7 @@
       <button data-tab="relatorio" type="button" class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800">Relatório Diário (Formulário)</button>
     </div>
 
+    <!-- Secção 1: Funcionários -->
     <section id="tab-funcionarios" class="tab-panel print-block mb-8">
       <h2 class="text-base font-bold text-slate-800 mb-3">1. Faturação por Funcionário</h2>
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto mb-4">
@@ -107,35 +114,52 @@
           </tbody>
         </table>
       </div>
-      <div class="no-print bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
         <canvas id="chartFuncs" height="90"></canvas>
       </div>
     </section>
 
+    <!-- Secção 2: Médicos -->
     <section id="tab-medicos" class="tab-panel hidden print-block mb-8">
-      <h2 class="text-base font-bold text-slate-800 mb-3">2. Consultas por Médico (1450 / 1550 / 2100 / 2300 MT)</h2>
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <h2 class="text-base font-bold text-slate-800">2. Consultas por Médico (1450 / 1550 / 2100 / 2300 MT)</h2>
+        <div class="no-print flex flex-wrap items-center gap-2 text-xs">
+          <input id="filtroMedicoTexto" type="text" placeholder="Filtrar médico..."
+            class="border border-slate-300 rounded px-2.5 py-1.5 bg-white w-48" />
+          <label class="flex items-center gap-1.5 bg-white border border-slate-300 rounded px-2.5 py-1.5 cursor-pointer">
+            <input id="ocultarPrestadores" type="checkbox" class="rounded" />
+            Ocultar prestadores marcados
+          </label>
+          <button id="btnLimparFiltroMed" type="button" class="px-2.5 py-1.5 rounded bg-slate-200 hover:bg-slate-300">
+            Limpar
+          </button>
+        </div>
+      </div>
+
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
         <table class="w-full text-sm text-left">
           <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
             <tr>
+              <th class="no-print px-3 py-2.5 text-center" title="Marcar como prestador de serviço">Prest.</th>
               <th class="px-4 py-2.5">Médico Responsável</th>
+              <th class="px-4 py-2.5">Nº VD / Fatura</th>
               <th class="px-4 py-2.5 text-right">1450</th>
               <th class="px-4 py-2.5 text-right">1550</th>
               <th class="px-4 py-2.5 text-right">2100</th>
               <th class="px-4 py-2.5 text-right">2300</th>
               <th class="px-4 py-2.5 text-right font-bold text-blue-700">Consultas</th>
-              <th class="px-4 py-2.5 text-right">Outros Docs</th>
-              <th class="px-4 py-2.5 text-right">Total Docs</th>
+              <th class="px-4 py-2.5 text-right">Outros</th>
               <th class="px-4 py-2.5 text-right">Total (MT)</th>
             </tr>
           </thead>
           <tbody id="tblMedicos" class="divide-y divide-slate-100">
-            <tr><td colspan="9" class="px-4 py-4 text-center text-slate-400">Sem dados carregados.</td></tr>
+            <tr><td colspan="10" class="px-4 py-4 text-center text-slate-400">Sem dados carregados.</td></tr>
           </tbody>
         </table>
       </div>
     </section>
 
+    <!-- Secção 3: Formulário Diário -->
     <section id="tab-relatorio" class="tab-panel hidden print-block print-break bg-white rounded-xl p-6 shadow-sm border border-slate-200">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-base font-bold text-slate-800">3. Relatório Operacional Diário</h2>
@@ -171,7 +195,9 @@
             + Registar Médico
           </button>
         </div>
-        <div id="linhasAssiduidadeMedicos" class="space-y-2"></div>
+        <div id="linhasAssiduidadeMedicos" class="no-print space-y-2"></div>
+        <!-- Tabela limpa para PDF/Impressão sem corte de segundos em input[type=time] -->
+        <div id="printAssiduidadeMedicos" class="print-only overflow-x-auto"></div>
       </div>
 
       <div class="space-y-4">
@@ -197,15 +223,60 @@
 
   <script>
     const VALORES_CONSULTA = new Set([1450, 1550, 2100, 2300]);
+    const STORAGE_PRESTADORES = "prestadores_servicos_medicos";
+
+    let prestadoresSet = new Set(JSON.parse(localStorage.getItem(STORAGE_PRESTADORES) || "[]"));
     let state = { ficheiro: "", dataReferencia: "", transacoes: [], funcs: [], medicos: [], totalGeral: 0, totalDocs: 0, totalVD: 0, totalFact: 0, totalConsultas: 0 };
     let chartFunc = null;
 
     const fmtMT = (v) => Number(v || 0).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " MT";
+    const fmtHora = (h) => (h || "").slice(0, 5) || "-";
 
     function showStatus(msg, isError = false) {
       const box = document.getElementById("statusBox");
       box.textContent = msg;
       box.className = `no-print mb-5 p-3 rounded-lg text-sm font-medium ${isError ? "bg-red-50 text-red-700 border border-red-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"}`;
+    }
+
+    function salvarPrestadores() {
+      localStorage.setItem(STORAGE_PRESTADORES, JSON.stringify([...prestadoresSet]));
+    }
+
+    function prepararImpressaoAssiduidade() {
+      const resumo = window.gestorMedicos?.getResumoAssiduidade();
+      const linhas = resumo?.linhas || [];
+      const target = document.getElementById("printAssiduidadeMedicos");
+      if (!target) return;
+
+      if (!linhas.length) {
+        target.innerHTML = `<p class="text-xs text-slate-500">Sem registos de assiduidade médica.</p>`;
+        return;
+      }
+
+      target.innerHTML = `
+        <table class="w-full text-xs border-collapse border border-slate-300">
+          <thead>
+            <tr class="bg-slate-100">
+              <th class="border border-slate-300 px-2 py-1 text-left">Médico</th>
+              <th class="border border-slate-300 px-2 py-1 text-left">Especialidade</th>
+              <th class="border border-slate-300 px-2 py-1 text-center">Agenda</th>
+              <th class="border border-slate-300 px-2 py-1 text-center">Chegada</th>
+              <th class="border border-slate-300 px-2 py-1 text-center">Saída</th>
+              <th class="border border-slate-300 px-2 py-1 text-left">Situação</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${linhas.map(l => `
+              <tr>
+                <td class="border border-slate-300 px-2 py-1">${l.medico || "-"}</td>
+                <td class="border border-slate-300 px-2 py-1">${l.especialidade || "-"}</td>
+                <td class="border border-slate-300 px-2 py-1 text-center">${fmtHora(l.horaAgenda)}</td>
+                <td class="border border-slate-300 px-2 py-1 text-center">${fmtHora(l.horaChegada)}</td>
+                <td class="border border-slate-300 px-2 py-1 text-center">${fmtHora(l.horaSaida)}</td>
+                <td class="border border-slate-300 px-2 py-1">${l.situacao || l.estado || "-"}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>`;
     }
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
@@ -221,7 +292,85 @@
       });
     });
 
-    document.getElementById("btnPrint").addEventListener("click", () => window.print());
+    document.getElementById("btnPrint").addEventListener("click", () => {
+      prepararImpressaoAssiduidade();
+      window.print();
+    });
+
+    // Exportar Word (.doc) com gráfico embutido
+    document.getElementById("btnExportWord").addEventListener("click", () => {
+      prepararImpressaoAssiduidade();
+      const chartImg = chartFunc ? chartFunc.toBase64Image() : "";
+      const medicosFiltrados = getMedicosFiltrados();
+      const dataRef = document.getElementById("inputDataRef").value.trim() || state.dataReferencia || "Sem data";
+
+      const funcsRows = state.funcs.map(f =>
+        `<tr><td>${f.func}</td><td align="right">${f.fact}</td><td align="right">${f.vd}</td><td align="right">${f.docs}</td><td align="right">${fmtMT(f.iva)}</td><td align="right">${fmtMT(f.total)}</td></tr>`
+      ).join("");
+
+      const medRows = medicosFiltrados.map(m =>
+        `<tr><td>${m.medico}</td><td>${(m.docsRefs || []).join(", ") || "-"}</td><td align="right">${m.c1450}</td><td align="right">${m.c1550}</td><td align="right">${m.c2100}</td><td align="right">${m.c2300}</td><td align="right"><b>${m.consultas}</b></td><td align="right">${fmtMT(m.total)}</td></tr>`
+      ).join("");
+
+      const assidHtml = document.getElementById("printAssiduidadeMedicos").innerHTML;
+
+      const htmlDoc = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" lang="pt">
+        <head><meta charset="utf-8"><style>
+          body { font-family: Arial, sans-serif; font-size: 11pt; color: #111; }
+          h1 { font-size: 16pt; margin-bottom: 4px; }
+          h2 { font-size: 13pt; margin-top: 18px; border-bottom: 1px solid #ccc; padding-bottom: 3px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 10pt; }
+          th, td { border: 1px solid #999; padding: 5px 6px; }
+          th { background: #f1f5f9; }
+          .box { border: 1px solid #cbd5e1; padding: 8px; margin-top: 6px; white-space: pre-wrap; }
+        </style></head>
+        <body>
+          <h1>Relatório Diário — ${dataRef}</h1>
+          <p>Total Faturado: <b>${fmtMT(state.totalGeral)}</b> | Documentos: <b>${state.totalDocs}</b> | Consultas: <b>${state.totalConsultas}</b></p>
+
+          <h2>1. Faturação por Funcionário</h2>
+          <table><thead><tr><th>Funcionário</th><th>Faturas</th><th>VDs</th><th>Docs</th><th>IVA</th><th>Total</th></tr></thead><tbody>${funcsRows}</tbody></table>
+          ${chartImg ? `<p style="text-align:center;margin-top:12px;"><img src="${chartImg}" style="max-width:100%;height:auto;" /></p>` : ""}
+
+          <h2>2. Consultas por Médico (Filtrado)</h2>
+          <table><thead><tr><th>Médico</th><th>Nº VD / Fatura</th><th>1450</th><th>1550</th><th>2100</th><th>2300</th><th>Consultas</th><th>Total</th></tr></thead><tbody>${medRows}</tbody></table>
+
+          <h2>3. Assiduidade de Médicos</h2>
+          ${assidHtml}
+
+          <h2>4. Recepção, Ocorrências, Planificação e Sugestões</h2>
+          <p><b>Recepção:</b></p><div class="box">${document.getElementById("assiduidadeRecepcao").value || "-"}</div>
+          <p><b>Reporte e Como Resolvi:</b></p><div class="box">${document.getElementById("reporteActividades").value || "-"}</div>
+          <p><b>Planificação:</b></p><div class="box">${document.getElementById("planificacaoActividades").value || "-"}</div>
+          <p><b>Sugestões:</b></p><div class="box">${document.getElementById("sugestoes").value || "-"}</div>
+        </body></html>`;
+
+      const blob = new Blob(["\ufeff", htmlDoc], { type: "application/msword;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `relatorio_${dataRef.replaceAll("/", "-")}.doc`;
+      a.click();
+      showStatus("Relatório Word (.doc) exportado com gráfico incluído.");
+    });
+
+    function getMedicosFiltrados() {
+      const termo = (document.getElementById("filtroMedicoTexto").value || "").toLowerCase().trim();
+      const ocultar = document.getElementById("ocultarPrestadores").checked;
+      return state.medicos.filter(m => {
+        if (ocultar && prestadoresSet.has(m.medico)) return false;
+        if (termo && !m.medico.toLowerCase().includes(termo)) return false;
+        return true;
+      });
+    }
+
+    document.getElementById("filtroMedicoTexto").addEventListener("input", renderTabelaMedicos);
+    document.getElementById("ocultarPrestadores").addEventListener("change", renderTabelaMedicos);
+    document.getElementById("btnLimparFiltroMed").addEventListener("click", () => {
+      document.getElementById("filtroMedicoTexto").value = "";
+      document.getElementById("ocultarPrestadores").checked = false;
+      renderTabelaMedicos();
+    });
 
     document.getElementById("btnNovoDia").addEventListener("click", () => {
       state = { ficheiro: "", dataReferencia: "", transacoes: [], funcs: [], medicos: [], totalGeral: 0, totalDocs: 0, totalVD: 0, totalFact: 0, totalConsultas: 0 };
@@ -314,6 +463,7 @@
         const tx = rows.filter(r => r["Data"] && String(r["Data"]).trim() !== "").map(r => ({
           data: String(r["Data"]).trim(),
           tDoc: String(r["T.Doc."] || "").trim(),
+          nNum: r["N/Num."] != null && String(r["N/Num."]).trim() !== "" ? String(Math.trunc(Number(r["N/Num."])) || r["N/Num."]) : "",
           func: String(r["Func."] || "SEM_FUNC").trim(),
           medico: String(r["Médico Responsável"] || "SEM_MEDICO").trim(),
           iva: Number(r["IVA"] || 0),
@@ -331,15 +481,22 @@
           mapFunc[t.func].docs++; mapFunc[t.func].iva += t.iva; mapFunc[t.func].total += t.total;
           if (t.tDoc === "VD") mapFunc[t.func].vd++; else mapFunc[t.func].fact++;
 
-          if (!mapMed[t.medico]) mapMed[t.medico] = { medico: t.medico, c1450: 0, c1550: 0, c2100: 0, c2300: 0, consultas: 0, outros: 0, docs: 0, total: 0 };
+          if (!mapMed[t.medico]) {
+            mapMed[t.medico] = { medico: t.medico, docsRefs: [], c1450: 0, c1550: 0, c2100: 0, c2300: 0, consultas: 0, outros: 0, docs: 0, total: 0 };
+          }
+          const m = mapMed[t.medico];
+          if (t.nNum) {
+            const ref = `${t.tDoc || "DOC"} #${t.nNum}`;
+            if (!m.docsRefs.includes(ref)) m.docsRefs.push(ref);
+          }
           const arred = Math.round(t.total);
-          mapMed[t.medico].docs++; mapMed[t.medico].total += t.total;
-          if (arred === 1450) mapMed[t.medico].c1450++;
-          else if (arred === 1550) mapMed[t.medico].c1550++;
-          else if (arred === 2100) mapMed[t.medico].c2100++;
-          else if (arred === 2300) mapMed[t.medico].c2300++;
-          if (VALORES_CONSULTA.has(arred)) { mapMed[t.medico].consultas++; totalConsultas++; }
-          else mapMed[t.medico].outros++;
+          m.docs++; m.total += t.total;
+          if (arred === 1450) m.c1450++;
+          else if (arred === 1550) m.c1550++;
+          else if (arred === 2100) m.c2100++;
+          else if (arred === 2300) m.c2300++;
+          if (VALORES_CONSULTA.has(arred)) { m.consultas++; totalConsultas++; }
+          else m.outros++;
         }
 
         state.ficheiro = file.name;
@@ -356,6 +513,41 @@
       reader.readAsArrayBuffer(file);
     }
 
+    function renderTabelaMedicos() {
+      const lista = getMedicosFiltrados();
+      document.getElementById("tblMedicos").innerHTML = lista.length
+        ? lista.map(m => {
+            const refs = (m.docsRefs || []).slice(0, 4).join(", ") + ((m.docsRefs || []).length > 4 ? ` (+${m.docsRefs.length - 4})` : "");
+            const checked = prestadoresSet.has(m.medico) ? "checked" : "";
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="no-print px-3 py-2 text-center">
+                  <input type="checkbox" data-prest="${m.medico.replaceAll('"', '&quot;')}" ${checked} class="prest-chk rounded" />
+                </td>
+                <td class="px-4 py-2 font-medium">${m.medico}</td>
+                <td class="px-4 py-2 text-xs text-slate-600">${refs || "-"}</td>
+                <td class="px-4 py-2 text-right">${m.c1450}</td>
+                <td class="px-4 py-2 text-right">${m.c1550}</td>
+                <td class="px-4 py-2 text-right">${m.c2100}</td>
+                <td class="px-4 py-2 text-right">${m.c2300}</td>
+                <td class="px-4 py-2 text-right font-bold text-blue-700">${m.consultas}</td>
+                <td class="px-4 py-2 text-right text-slate-500">${m.outros}</td>
+                <td class="px-4 py-2 text-right font-semibold">${fmtMT(m.total)}</td>
+              </tr>`;
+          }).join("")
+        : `<tr><td colspan="10" class="px-4 py-4 text-center text-slate-400">Sem dados correspondentes ao filtro.</td></tr>`;
+
+      document.querySelectorAll(".prest-chk").forEach(chk => {
+        chk.addEventListener("change", () => {
+          const nome = chk.dataset.prest;
+          if (chk.checked) prestadoresSet.add(nome);
+          else prestadoresSet.delete(nome);
+          salvarPrestadores();
+          renderTabelaMedicos();
+        });
+      });
+    }
+
     function renderAll() {
       document.getElementById("kpiTotal").textContent = fmtMT(state.totalGeral);
       document.getElementById("kpiDocs").textContent = `${state.totalDocs} (${state.totalVD} VD / ${state.totalFact} Fact.)`;
@@ -366,16 +558,14 @@
         ? state.funcs.map(f => `<tr class="hover:bg-slate-50"><td class="px-4 py-2 font-medium">${f.func}</td><td class="px-4 py-2 text-right">${f.fact}</td><td class="px-4 py-2 text-right">${f.vd}</td><td class="px-4 py-2 text-right font-semibold">${f.docs}</td><td class="px-4 py-2 text-right">${fmtMT(f.iva)}</td><td class="px-4 py-2 text-right font-semibold">${fmtMT(f.total)}</td></tr>`).join("")
         : `<tr><td colspan="6" class="px-4 py-4 text-center text-slate-400">Sem dados carregados.</td></tr>`;
 
-      document.getElementById("tblMedicos").innerHTML = state.medicos.length
-        ? state.medicos.map(m => `<tr class="hover:bg-slate-50"><td class="px-4 py-2 font-medium">${m.medico}</td><td class="px-4 py-2 text-right">${m.c1450}</td><td class="px-4 py-2 text-right">${m.c1550}</td><td class="px-4 py-2 text-right">${m.c2100}</td><td class="px-4 py-2 text-right">${m.c2300}</td><td class="px-4 py-2 text-right font-bold text-blue-700">${m.consultas}</td><td class="px-4 py-2 text-right text-slate-500">${m.outros}</td><td class="px-4 py-2 text-right">${m.docs}</td><td class="px-4 py-2 text-right font-semibold">${fmtMT(m.total)}</td></tr>`).join("")
-        : `<tr><td colspan="9" class="px-4 py-4 text-center text-slate-400">Sem dados carregados.</td></tr>`;
+      renderTabelaMedicos();
 
       if (chartFunc) chartFunc.destroy();
       if (state.funcs.length) {
         chartFunc = new Chart(document.getElementById("chartFuncs"), {
           type: "bar",
           data: { labels: state.funcs.map(f => f.func), datasets: [{ label: "Total (MT)", data: state.funcs.map(f => f.total), backgroundColor: "#2563eb", borderRadius: 6 }] },
-          options: { plugins: { legend: { display: false } } }
+          options: { animation: false, plugins: { legend: { display: false } } }
         });
       }
     }
