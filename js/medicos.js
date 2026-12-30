@@ -21,7 +21,27 @@ export function extrairMedicosDoWorkbook(workbook) {
 
   return Array.from(mapa.values());
 }
+async importarExcelMedicos(file) {
+  const buffer = await file.arrayBuffer();
+  const wb = XLSX.read(new Uint8Array(buffer), { type: "array" });
+  const lista = extrairMedicosDoWorkbook(wb);
 
+  if (!lista.length) {
+    this.onStatus("Não foi possível extrair médicos válidos desse ficheiro.", true);
+    return;
+  }
+
+  const resp = await fetch("/api/medicos", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ lista }),
+  });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+
+  const json = await resp.json();
+  await this.carregar();
+  this.onStatus(`${json.importados} médicos importados/atualizados no MongoDB.`);
+}
 export class GestorMedicos {
   constructor({
     listaElId = "listaMedicosGestao",
