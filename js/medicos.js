@@ -1,5 +1,64 @@
 const API_MEDICOS = "/api/medicos";
 
+function horaParaMinutos(horaStr = "") {
+  const match = /^(\d{2}):(\d{2})$/.exec(String(horaStr).trim());
+  if (!match) return null;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (h > 23 || m > 59) return null;
+  return h * 60 + m;
+}
+
+export function avaliarAssiduidadeLinha(row = {}, toleranciaMin = 0) {
+  const estado = row.estado || "Presente";
+  if (estado === "Falta") {
+    return {
+      atrasoMin: 0,
+      permanenciaMin: null,
+      badge: "Falta",
+      classe: "bg-red-100 text-red-700",
+    };
+  }
+
+  const minAgenda = horaParaMinutos(row.horaAgenda);
+  const minChegada = horaParaMinutos(row.horaChegada);
+  const minSaida = horaParaMinutos(row.horaSaida);
+
+  let permanenciaMin = null;
+  if (minChegada !== null && minSaida !== null) {
+    permanenciaMin =
+      minSaida >= minChegada ? minSaida - minChegada : 24 * 60 - minChegada + minSaida;
+  }
+
+  if (minAgenda === null || minChegada === null) {
+    return {
+      atrasoMin: 0,
+      permanenciaMin,
+      badge: "Pendente",
+      classe: "bg-slate-100 text-slate-600",
+    };
+  }
+
+  let diff = minChegada - minAgenda;
+  if (diff < -12 * 60) diff += 24 * 60;
+
+  if (diff > toleranciaMin) {
+    return {
+      atrasoMin: diff,
+      permanenciaMin,
+      badge: `Atrasou ${diff} min`,
+      classe: "bg-amber-100 text-amber-800",
+    };
+  }
+
+  return {
+    atrasoMin: 0,
+    permanenciaMin,
+    badge: "No horário",
+    classe: "bg-emerald-100 text-emerald-700",
+  };
+}
+
 export function extrairMedicosDoWorkbook(workbook) {
   const mapa = new Map();
 
@@ -20,12 +79,10 @@ export function extrairMedicosDoWorkbook(workbook) {
     ) {
       return;
     }
-    if (/^[\d\s/+-]+$/.test(esp)) return; // ignora telefones/números soltos
-    if (/^[\d\s/+-]+$/.test(nome)) return;
+    if (/^[\d\s/+-]+$/.test(esp) || /^[\d\s/+-]+$/.test(nome)) return;
 
-    const chave = nomeLow;
-    if (!mapa.has(chave)) {
-      mapa.set(chave, { nome, especialidade: esp });
+    if (!mapa.has(nomeLow)) {
+      mapa.set(nomeLow, { nome, especialidade: esp });
     }
   };
 
@@ -36,14 +93,15 @@ export function extrairMedicosDoWorkbook(workbook) {
     const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
     if (!rows.length) continue;
 
-    // 1) Tenta detetar cabeçalho explícito (ex.: "Nome" / "Especialidade")
     let headerIdx = -1;
     let colNome = -1;
     let colEsp = -1;
 
     for (let i = 0; i < Math.min(rows.length, 10); i++) {
       const cells = rows[i].map((c) => String(c ?? "").trim().toLowerCase());
-      const idxNome = cells.findIndex((c) => c.includes("nome de medico") || c === "nome" || c === "médico");
+      const idxNome = cells.findIndex(
+        (c) => c.includes("nome de medico") || c === "nome" || c === "médico"
+      );
       const idxEsp = cells.findIndex((c) => c.includes("especialidade"));
       if (idxNome !== -1 && idxEsp !== -1) {
         headerIdx = i;
@@ -64,7 +122,6 @@ export function extrairMedicosDoWorkbook(workbook) {
       continue;
     }
 
-    // 2) Fallback para o layout da Sheet1 (col B = nome, col C = especialidade)
     for (const row of rows) {
       adicionar(row[1], row[2]);
     }
@@ -77,20 +134,24 @@ export class GestorMedicos {
   constructor({
     listaElId = "listaMedicosGestao",
     linhasElId = "linhasAssiduidadeMedicos",
+    resumoElId = "resumoAtrasosMedicos",
     nomeInputId = "novoMedNome",
     espInputId = "novoMedEsp",
     btnAddId = "btnAddMed",
     btnLinhaId = "btnAddLinhaAssid",
     importInputId = "inputAgendaMedicos",
+    toleranciaMin = 0,
     onStatus = () => {},
   } = {}) {
     this.listaEl = document.getElementById(listaElId);
     this.linhasEl = document.getElementById(linhasElId);
+    this.resumoEl = document.getElementById(resumoElId);
     this.nomeInput = document.getElementById(nomeInputId);
     this.espInput = document.getElementById(espInputId);
     this.btnAdd = document.getElementById(btnAddId);
     this.btnLinha = document.getElementById(btnLinhaId);
     this.importInput = document.getElementById(importInputId);
+    this.toleranciaMin = toleranciaMin;
     this.onStatus = onStatus;
 
     this.medicos = [];
@@ -177,7 +238,9 @@ export class GestorMedicos {
 
   async removerMedico(id) {
     try {
-      const resp = await fetch(`${API_MEDICOS}?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      const resp = await fetch(`${API_MEDICOS}?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       await this.carregar();
       this.onStatus("Médico removido.");
@@ -186,18 +249,56 @@ export class GestorMedicos {
     }
   }
 
-  adicionarLinha(item = { medico: "", especialidade: "", entrada: "08:00", saida: "17:00", estado: "Presente" }) {
+  adicionarLinha(
+    item = {
+      medico: "",
+      especialidade: "",
+      horaAgenda: "",
+      horaChegada: "",
+      horaSaida: "",
+      estado: "Presente",
+    }
+  ) {
     this.assiduidade.push({ ...item });
     this.renderAssiduidade();
   }
 
   setAssiduidade(lista = []) {
-    this.assiduidade = Array.isArray(lista) ? lista.map((x) => ({ ...x })) : [];
+    this.assiduidade = Array.isArray(lista)
+      ? lista.map((x) => ({
+          medico: x.medico || "",
+          especialidade: x.especialidade || "",
+          horaAgenda: x.horaAgenda || x.agendada || "",
+          horaChegada: x.horaChegada || x.chegada || x.entrada || "",
+          horaSaida: x.horaSaida || x.saida || "",
+          estado: x.estado || "Presente",
+        }))
+      : [];
     this.renderAssiduidade();
   }
 
   getAssiduidade() {
     return this.assiduidade;
+  }
+
+  getResumoAssiduidade() {
+    const linhas = this.assiduidade.map((row) => {
+      const info = avaliarAssiduidadeLinha(row, this.toleranciaMin);
+      return {
+        ...row,
+        atrasoMin: info.atrasoMin,
+        permanenciaMin: info.permanenciaMin,
+        situacao: info.badge,
+      };
+    });
+
+    return {
+      linhas,
+      totalMedicos: linhas.length,
+      totalAtrasos: linhas.filter((l) => l.atrasoMin > 0).length,
+      minutosAtrasoTotal: linhas.reduce((acc, l) => acc + l.atrasoMin, 0),
+      totalFaltas: linhas.filter((l) => l.estado === "Falta").length,
+    };
   }
 
   escapeHtml(str = "") {
@@ -241,40 +342,79 @@ export class GestorMedicos {
     });
   }
 
+  atualizarBadgeLinha(idx) {
+    const row = this.assiduidade[idx];
+    const badgeEl = this.linhasEl?.querySelector(`[data-calc-idx="${idx}"]`);
+    if (!row || !badgeEl) return;
+
+    const info = avaliarAssiduidadeLinha(row, this.toleranciaMin);
+    badgeEl.textContent = info.badge;
+    badgeEl.className = `text-[11px] font-semibold px-2 py-0.5 rounded whitespace-nowrap ${info.classe}`;
+    this.renderResumo();
+  }
+
+  renderResumo() {
+    if (!this.resumoEl) return;
+    const r = this.getResumoAssiduidade();
+    this.resumoEl.textContent =
+      `Registos: ${r.totalMedicos} · Atrasos: ${r.totalAtrasos} (${r.minutosAtrasoTotal} min) · Faltas: ${r.totalFaltas}`;
+  }
+
   renderAssiduidade() {
     if (!this.linhasEl) return;
 
     this.linhasEl.innerHTML = this.assiduidade
-      .map(
-        (row, i) => `
-        <div class="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2 rounded border">
-          <div class="relative col-span-4">
-            <input type="text" placeholder="Escreva o nome..." value="${this.escapeHtml(row.medico || "")}"
-              data-auto-idx="${i}" autocomplete="off" class="w-full border rounded px-2 py-1 text-xs bg-white" />
-            <div data-suggest-idx="${i}"
-              class="hidden absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-300 rounded-lg shadow-lg max-h-48 overflow-y-auto text-xs"></div>
-          </div>
-          <input type="text" readonly placeholder="Especialidade" value="${this.escapeHtml(row.especialidade || "")}"
-            data-esp-idx="${i}" class="col-span-2 border rounded px-2 py-1 text-xs bg-slate-100 text-slate-600" />
-          <input type="time" data-idx="${i}" data-field="entrada" value="${this.escapeHtml(row.entrada || "08:00")}"
-            class="col-span-2 border rounded px-2 py-1 text-xs" />
-          <input type="time" data-idx="${i}" data-field="saida" value="${this.escapeHtml(row.saida || "17:00")}"
-            class="col-span-2 border rounded px-2 py-1 text-xs" />
-          <select data-idx="${i}" data-field="estado" class="col-span-1 border rounded px-1 py-1 text-xs">
-            ${["Presente", "Atraso", "Falta"]
-              .map((e) => `<option value="${e}" ${row.estado === e ? "selected" : ""}>${e}</option>`)
-              .join("")}
-          </select>
-          <button type="button" data-del-idx="${i}" class="no-print col-span-1 text-red-600 text-xs font-bold">✕</button>
-        </div>`
-      )
+      .map((row, i) => {
+        const info = avaliarAssiduidadeLinha(row, this.toleranciaMin);
+        return `
+          <div class="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2 rounded border">
+            <div class="relative col-span-3">
+              <input type="text" placeholder="Nome do médico..." value="${this.escapeHtml(row.medico || "")}"
+                data-auto-idx="${i}" autocomplete="off" class="w-full border rounded px-2 py-1 text-xs bg-white" />
+              <div data-suggest-idx="${i}"
+                class="hidden absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-300 rounded-lg shadow-lg max-h-48 overflow-y-auto text-xs"></div>
+            </div>
+            <input type="text" readonly placeholder="Especialidade" value="${this.escapeHtml(row.especialidade || "")}"
+              data-esp-idx="${i}" class="col-span-2 border rounded px-2 py-1 text-xs bg-slate-100 text-slate-600" />
+            <div class="col-span-1">
+              <span class="block text-[10px] text-slate-400">Agenda</span>
+              <input type="time" data-idx="${i}" data-field="horaAgenda" value="${this.escapeHtml(row.horaAgenda || "")}"
+                class="w-full border rounded px-1 py-1 text-xs bg-white" />
+            </div>
+            <div class="col-span-1">
+              <span class="block text-[10px] text-slate-400">Chegada</span>
+              <input type="time" data-idx="${i}" data-field="horaChegada" value="${this.escapeHtml(row.horaChegada || "")}"
+                class="w-full border rounded px-1 py-1 text-xs bg-white" />
+            </div>
+            <div class="col-span-1">
+              <span class="block text-[10px] text-slate-400">Saída</span>
+              <input type="time" data-idx="${i}" data-field="horaSaida" value="${this.escapeHtml(row.horaSaida || "")}"
+                class="w-full border rounded px-1 py-1 text-xs bg-white" />
+            </div>
+            <select data-idx="${i}" data-field="estado" class="col-span-1 border rounded px-1 py-1 text-xs bg-white">
+              ${["Presente", "Atraso", "Falta"]
+                .map((e) => `<option value="${e}" ${row.estado === e ? "selected" : ""}>${e}</option>`)
+                .join("")}
+            </select>
+            <div class="col-span-2 flex items-center justify-between gap-1">
+              <span data-calc-idx="${i}" class="text-[11px] font-semibold px-2 py-0.5 rounded whitespace-nowrap ${info.classe}">
+                ${this.escapeHtml(info.badge)}
+              </span>
+              <button type="button" data-del-idx="${i}" class="no-print text-red-600 text-xs font-bold px-1">✕</button>
+            </div>
+          </div>`;
+      })
       .join("");
 
     this.linhasEl.querySelectorAll("[data-field]").forEach((el) => {
-      el.addEventListener("change", () => {
+      const onChange = () => {
         const idx = Number(el.dataset.idx);
-        this.assiduidade[idx][el.dataset.field] = el.value;
-      });
+        const field = el.dataset.field;
+        this.assiduidade[idx][field] = el.value;
+        this.atualizarBadgeLinha(idx);
+      };
+      el.addEventListener("input", onChange);
+      el.addEventListener("change", onChange);
     });
 
     this.linhasEl.querySelectorAll("[data-del-idx]").forEach((btn) => {
@@ -285,6 +425,7 @@ export class GestorMedicos {
     });
 
     this.ligarAutocomplete();
+    this.renderResumo();
   }
 
   ligarAutocomplete() {
